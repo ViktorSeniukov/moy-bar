@@ -2,14 +2,31 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { execSync } from 'node:child_process';
+
+// Версия сборки для «Журнал» → «Данные»: короткий хэш коммита и время сборки.
+function commitHash(): string {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'dev';
+  }
+}
 
 // base './' — чтобы сборка работала и на GitHub Pages (/moy-bar/), и в превью.
 export default defineConfig({
   base: './',
+  define: {
+    __APP_COMMIT__: JSON.stringify(commitHash()),
+    __APP_BUILT__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': новая версия ждёт, пока пользователь нажмёт «Обновить» на плашке,
+      // чтобы перезагрузка не сбросила то, что сейчас вводится.
+      registerType: 'prompt',
       // регистрирует src/sync/pwa.ts (registerPwa) — только вне iframe и по https/localhost
       injectRegister: false,
       // иконки из public/ попадают в precache через globPatterns

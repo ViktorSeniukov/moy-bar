@@ -10,3 +10,4 @@
 .ta { font-family: ui-monospace, monospace; font-size: 13px; }
 .dl { margin-top: 8px; }
 .intro { margin: 0 0 8px; font-size: 14px; }
+.version { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }

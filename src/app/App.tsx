@@ -6,6 +6,7 @@ import { Header } from './Header';
 import { SheetHost } from './SheetHost';
 import { Tabs } from './Tabs';
 import { ToastHost } from './ToastHost';
+import { UpdateBanner } from './UpdateBanner';
 import { useHashRoute, type Route } from './useHashRoute';
 import s from './App.module.css';
 
@@ -28,6 +29,7 @@ export function App() {
       </main>
       <SheetHost />
       <ToastHost />
+      <UpdateBanner />
     </>
   );
 }

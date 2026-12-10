@@ -6,6 +6,7 @@ import { openSheet } from '../../app/sheets';
 import { toast, undoLog } from '../../app/notify';
 import { SyncCard } from '../../sync/SyncCard';
 import { useCloud } from '../../sync/useCloud';
+import { VersionInfo } from './VersionInfo';
 import { Button, Card, CardTitle, Column, ConfirmButton, GroupHeading, ListRow, Muted, Row, TwoColumns, cx } from '../../ui';
 import s from './Journal.module.css';
 
@@ -78,6 +79,7 @@ export function JournalPage() {
               Очистить всё
             </ConfirmButton>
           </Row>
+          <VersionInfo />
         </Card>
       </Column>
     </TwoColumns>
