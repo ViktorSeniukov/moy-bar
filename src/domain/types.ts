@@ -51,7 +51,7 @@ export interface WineInfo {
   tannin?: Score; // танины
   aroma?: string;
   taste?: string;
-  temp?: string; // температура подачи, свободный текст: «10–12 °C»
+  temp?: string; // температура подачи без единицы: «10–12» (°C добавляется при показе; старые значения с «°C» тоже валидны)
   abv?: number; // крепость, % vol
   pair?: string[]; // рекомендации по сочетанию
   rating?: Score; // моя оценка

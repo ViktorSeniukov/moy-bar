@@ -1,4 +1,4 @@
-import { cleanWineInfo, parsePairing } from '../../domain/wine';
+import { cleanWineInfo, parsePairing, stripTempUnit } from '../../domain/wine';
 import type { Score, WineInfo, WineSweetness } from '../../domain/types';
 
 /** Черновик характеристик вина для формы: текстовые поля — строками. */
@@ -41,7 +41,7 @@ export function wineToDraft(w?: WineInfo): WineDraft {
     tannin: w?.tannin,
     aroma: w?.aroma ?? '',
     taste: w?.taste ?? '',
-    temp: w?.temp ?? '',
+    temp: stripTempUnit(w?.temp ?? ''),
     abv: w?.abv ? String(w.abv) : '',
     pair: (w?.pair ?? []).join('\n'),
     desc: w?.desc ?? '',

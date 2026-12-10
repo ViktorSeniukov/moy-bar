@@ -118,3 +118,15 @@ export function liquidColor(state: Pick<BarState, 'ing'>, item: Pick<StockItem, 
   if (i?.c === 'wine') return (own(WINE_COLORS, item.ing) && WINE_COLORS[item.ing]) || CATEGORY_COLORS.wine;
   return (i && CATEGORY_COLORS[i.c]) ?? CATEGORY_COLORS.fresh;
 }
+
+/** Температура подачи без единицы: «10–12 °C» → «10–12». Пользователь вводит только числа, «°C» добавляем сами. */
+export function stripTempUnit(t: string): string {
+  return t.replace(/\s*°?\s*[CС]\s*$/i, '').trim();
+}
+
+/** Температура подачи для показа: «10-12» → «10–12 °C»; старые значения с «°C» не дублируются. Пусто → undefined. */
+export function formatServeTemp(t?: string): string | undefined {
+  if (!t) return undefined;
+  const v = stripTempUnit(t).replace(/(\d)\s*[-–—]\s*(\d)/, '$1–$2');
+  return v ? `${v} °C` : undefined;
+}
