@@ -1,0 +1,195 @@
+import { create } from 'zustand';
+import { createDemoState, createWipedState } from '../domain/demo';
+import * as L from '../domain/logic';
+import type { BarState, Delta, Ingredient, IngKey, LogEntry, LogKind, Recipe } from '../domain/types';
+import { r3 } from '../lib/format';
+import { uid } from '../lib/id';
+import { lsGet, lsSet } from '../lib/storage';
+
+/** Ключ localStorage — тот же, что у первой версии. */
+export const STORAGE_KEY = 'homebar.v1';
+
+export interface BarActions {
+  /** Применяет изменения и всегда пишет запись в журнал. Возвращает id записи для «Отменить» или null, если остатки не изменились. */
+  applyDeltas(ch: Delta[], txt: string, kind: LogKind): string | null;
+  /** Отменяет запись журнала (повторная отмена — ничего не делает). */
+  undo(logId: string): void;
+  /** «Купил новое»: позиция с amt 0, затем +amt (лог 'add', отменяемо), ing убирается из списка покупок. Возвращает id записи журнала. */
+  addStockItem(p: { name: string; ing: IngKey; amt: number; size: number }): string;
+  /** «Изменить»: имя/ингредиент/объём; изменение остатка — запись 'ed'. Возвращает id записи или null, если остаток не изменился. */
+  updateStockItem(id: string, p: { name?: string; ing?: IngKey; amt?: number; size?: number }): string | null;
+  /** Удаляет позицию, запись «Удалено: X». */
+  deleteStockItem(id: string): void;
+  /** Новый пользовательский ингредиент, ключ 'c_' + uid(). */
+  addIngredient(i: Ingredient): IngKey;
+  /** Списывает рецепт ×mult. null, если чего-то не хватает или рецепт не найден. */
+  makeRecipe(recipeId: string, mult: number): string | null;
+  /** Сохраняет рецепт (с id — изменить, без — добавить), запись 'ed'. */
+  saveRecipe(r: Omit<Recipe, 'id'> & { id?: string }): void;
+  deleteRecipe(id: string): void;
+  addToShop(keys: IngKey[]): void;
+  removeFromShop(key: IngKey): void;
+  /** Полная замена (импорт, облако). */
+  replaceAll(s: BarState): void;
+  resetDemo(): void;
+  /** Склад пуст, демо-рецепты и справочник остаются. */
+  wipeStock(): void;
+}
+
+export type BarStore = BarState & BarActions;
+
+/** Только данные (без действий) — то, что сохраняется и экспортируется. */
+export function pickState(s: BarState): BarState {
+  return { v: 1, ing: s.ing, stock: s.stock, rec: s.rec, shop: s.shop, log: s.log };
+}
+
+/** Читает состояние из localStorage; при отсутствии/порче — демо (и сохраняет его). */
+export function loadBarState(): BarState {
+  const raw = lsGet(STORAGE_KEY);
+  if (raw) {
+    const s = L.parseBarState(raw);
+    if (s) return s;
+  }
+  const d = createDemoState();
+  saveBarState(d);
+  return d;
+}
+
+/** Пишет состояние в localStorage (формат первой версии). */
+export function saveBarState(s: BarState): void {
+  lsSet(STORAGE_KEY, JSON.stringify(pickState(s)));
+}
+
+function entry(k: LogKind, txt: string, ch: Delta[]): LogEntry {
+  return { id: uid(), t: Date.now(), k, txt, ch };
+}
+
+function pushLog(log: LogEntry[], e: LogEntry): LogEntry[] {
+  return [e, ...log].slice(0, L.LOG_LIMIT);
+}
+
+export const useBar = create<BarStore>()((set, get) => {
+  /** Общая часть apply(): изменения + запись журнала. */
+  const apply = (base: BarState, ch: Delta[], txt: string, kind: LogKind): { patch: Partial<BarState>; id: string | null } => {
+    const { stock, applied } = L.applyDeltas(base.stock, ch);
+    const e = entry(kind, txt, applied);
+    return { patch: { stock, log: pushLog(base.log, e) }, id: applied.length ? e.id : null };
+  };
+
+  return {
+    ...loadBarState(),
+
+    applyDeltas(ch, txt, kind) {
+      const { patch, id } = apply(get(), ch, txt, kind);
+      set(patch);
+      return id;
+    },
+
+    undo(logId) {
+      const s = get();
+      const e = s.log.find((x) => x.id === logId);
+      if (!e || e.u) return;
+      set({
+        stock: L.revertDeltas(s.stock, e.ch),
+        log: s.log.map((x) => (x.id === logId ? { ...x, u: 1 as const } : x)),
+      });
+    },
+
+    addStockItem({ name, ing, amt, size }) {
+      const s = get();
+      const ml = L.ingredientOf(s, ing).u === 'мл';
+      const nm = name.trim() || L.ingredientOf(s, ing).n;
+      const item = { id: uid(), name: nm, ing, amt: 0, size: ml ? Math.max(size || 0, amt) : 0 };
+      const base: BarState = { ...s, stock: [...s.stock, item] };
+      const { stock, applied } = L.applyDeltas(base.stock, [{ id: item.id, d: amt }]);
+      const e = entry('add', `Купил: ${nm}`, applied);
+      set({ stock, log: pushLog(s.log, e), shop: s.shop.filter((x) => x !== ing) });
+      return e.id;
+    },
+
+    updateStockItem(id, p) {
+      const s = get();
+      const cur = s.stock.find((x) => x.id === id);
+      if (!cur) return null;
+      const ing = p.ing ?? cur.ing;
+      const name = p.name?.trim() || cur.name;
+      const size = L.ingredientOf(s, ing).u === 'мл' ? Math.max(0, p.size ?? cur.size) : 0;
+      const stock = s.stock.map((x) => (x.id === id ? { ...x, name, ing, size } : x));
+      const d = p.amt === undefined ? 0 : r3(Math.max(0, p.amt) - cur.amt);
+      const { patch, id: logId } = apply({ ...s, stock }, d ? [{ id, d }] : [], `Изменено: ${name}`, 'ed');
+      set(patch);
+      return logId;
+    },
+
+    deleteStockItem(id) {
+      const s = get();
+      const cur = s.stock.find((x) => x.id === id);
+      if (!cur) return;
+      set({ stock: s.stock.filter((x) => x.id !== id), log: pushLog(s.log, entry('ed', 'Удалено: ' + cur.name, [])) });
+    },
+
+    addIngredient(i) {
+      const k = 'c_' + uid();
+      set({ ing: { ...get().ing, [k]: { n: i.n.trim(), u: i.u, c: i.c } } });
+      return k;
+    },
+
+    makeRecipe(recipeId, mult) {
+      const s = get();
+      const r = s.rec.find((x) => x.id === recipeId);
+      if (!r || !(mult > 0) || L.missing(s, r, mult).length) return null;
+      const { patch, id } = apply(s, L.recipeDeductions(s, r, mult), L.makeLogText(r, mult), 'mk');
+      set(patch);
+      return id;
+    },
+
+    saveRecipe(r) {
+      const s = get();
+      const exists = r.id !== undefined && s.rec.some((x) => x.id === r.id);
+      const rec: Recipe = { id: exists && r.id ? r.id : uid(), name: r.name, kind: r.kind, how: r.how, items: r.items };
+      set({
+        rec: exists ? s.rec.map((x) => (x.id === rec.id ? rec : x)) : [...s.rec, rec],
+        log: pushLog(s.log, entry('ed', (exists ? 'Рецепт изменён: ' : 'Новый рецепт: ') + rec.name, [])),
+      });
+    },
+
+    deleteRecipe(id) {
+      set({ rec: get().rec.filter((x) => x.id !== id) });
+    },
+
+    addToShop(keys) {
+      const shop = [...get().shop];
+      for (const k of keys) if (k && !shop.includes(k)) shop.push(k);
+      set({ shop });
+    },
+
+    removeFromShop(key) {
+      set({ shop: get().shop.filter((k) => k !== key) });
+    },
+
+    replaceAll(next) {
+      const n = L.normalizeBarState(next);
+      if (n) set(pickState(n));
+    },
+
+    resetDemo() {
+      set(createDemoState());
+    },
+
+    wipeStock() {
+      set(createWipedState());
+    },
+  };
+});
+
+/** Сохраняем после каждого изменения данных. */
+useBar.subscribe((s, prev) => {
+  if (s.stock !== prev.stock || s.rec !== prev.rec || s.ing !== prev.ing || s.shop !== prev.shop || s.log !== prev.log) {
+    saveBarState(s);
+  }
+});
+
+/** Текущее состояние стора вне React. */
+export function getBar(): BarStore {
+  return useBar.getState();
+}

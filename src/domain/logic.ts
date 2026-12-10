@@ -1,0 +1,193 @@
+import { fmt, r3 } from '../lib/format';
+import type { BarState, Delta, Ingredient, IngKey, Recipe, StockItem } from './types';
+
+const EPS = 1e-9;
+const DAY = 864e5;
+/** Порог «на исходе»: меньше 20% бутылки. */
+export const LOW_RATIO = 0.2;
+/** Максимум записей в журнале. */
+export const LOG_LIMIT = 500;
+
+/** Сколько всего есть ингредиента (сумма по всем позициям). */
+export function have(state: BarState, ing: IngKey): number {
+  return state.stock.reduce((a, s) => (s.ing === ing ? a + s.amt : a), 0);
+}
+
+/** Описание ингредиента; неизвестный ключ → {n:key, u:'мл', c:'fresh'}. */
+export function ingredientOf(state: BarState, key: IngKey): Ingredient {
+  return state.ing[key] ?? { n: key, u: 'мл', c: 'fresh' };
+}
+
+/** Недостающие обязательные ингредиенты рецепта на mult порций (уникальные, в порядке рецепта). */
+export function missing(state: BarState, r: Recipe, mult = 1): IngKey[] {
+  return [...new Set(r.items.filter((x) => !x.o && have(state, x.i) + EPS < x.a * mult).map((x) => x.i))];
+}
+
+/** Списания для приготовления: по каждому ингредиенту сначала из позиций с меньшим остатком (amt>0). */
+export function recipeDeductions(state: BarState, r: Recipe, mult: number): Delta[] {
+  const ch: Delta[] = [];
+  for (const it of r.items) {
+    let need = it.a * mult;
+    const src = state.stock.filter((s) => s.ing === it.i && s.amt > 0).sort((a, b) => a.amt - b.amt);
+    for (const s of src) {
+      if (need <= 0) break;
+      const t = Math.min(s.amt, need);
+      ch.push({ id: s.id, d: -t });
+      need -= t;
+    }
+  }
+  return ch;
+}
+
+/** Применяет изменения: остаток ≥0, округление r3; applied — фактически случившиеся изменения. */
+export function applyDeltas(stock: StockItem[], ch: Delta[]): { stock: StockItem[]; applied: Delta[] } {
+  const next = stock.map((s) => ({ ...s }));
+  const applied: Delta[] = [];
+  for (const c of ch) {
+    const s = next.find((x) => x.id === c.id);
+    if (!s) continue;
+    const nv = Math.max(0, r3(s.amt + c.d));
+    if (nv !== s.amt) applied.push({ id: s.id, d: r3(nv - s.amt) });
+    s.amt = nv;
+  }
+  return { stock: next, applied };
+}
+
+/** Откатывает изменения (для «Отменить»): amt - d, не ниже 0. */
+export function revertDeltas(stock: StockItem[], ch: Delta[]): StockItem[] {
+  const next = stock.map((s) => ({ ...s }));
+  for (const c of ch) {
+    const s = next.find((x) => x.id === c.id);
+    if (s) s.amt = Math.max(0, r3(s.amt - c.d));
+  }
+  return next;
+}
+
+export interface BuyRecommendation {
+  ing: IngKey;
+  /** Рецепты, которые откроет одна эта покупка. */
+  unlocks: string[];
+  /** Рецепты, где не хватает ещё одного ингредиента (others). */
+  near: { name: string; others: IngKey[] }[];
+}
+
+/** «Что открыть одной покупкой»: рецепты, где не хватает 1–2 ингредиентов. Сортировка: unlocks desc, near desc. */
+export function buyRecommendations(state: BarState): BuyRecommendation[] {
+  const map = new Map<IngKey, BuyRecommendation>();
+  for (const r of state.rec) {
+    const m = missing(state, r);
+    if (!m.length || m.length > 2) continue;
+    for (const i of m) {
+      let o = map.get(i);
+      if (!o) {
+        o = { ing: i, unlocks: [], near: [] };
+        map.set(i, o);
+      }
+      if (m.length === 1) o.unlocks.push(r.name);
+      else o.near.push({ name: r.name, others: m.filter((x) => x !== i) });
+    }
+  }
+  return [...map.values()].sort((a, b) => b.unlocks.length - a.unlocks.length || b.near.length - a.near.length);
+}
+
+/** Уровень позиции: кончилось / на исходе (<20% бутылки) / нормально. */
+export function stockLevel(item: StockItem): 'ok' | 'low' | 'out' {
+  if (item.amt <= 0) return 'out';
+  if (item.size && item.amt / item.size < LOW_RATIO) return 'low';
+  return 'ok';
+}
+
+/** Позиции, которые кончились или на исходе. */
+export function lowStock(state: BarState): StockItem[] {
+  return state.stock.filter((s) => stockLevel(s) !== 'ok');
+}
+
+/** Можно ли приготовить рецепт сейчас (на одну порцию). */
+export function canMake(state: BarState, r: Recipe): boolean {
+  return missing(state, r).length === 0;
+}
+
+/** Статистика за 30 дней: приготовлено, мл крепкого, любимый рецепт [имя, раз]. */
+export function statsLast30(state: BarState, now: number): { made: number; strongMl: number; favorite?: [string, number] } {
+  const recent = state.log.filter((e) => !e.u && now - e.t < 30 * DAY);
+  const m30 = recent.filter((e) => e.k === 'mk');
+  const cnt = new Map<string, number>();
+  for (const e of m30) {
+    const n = e.txt.replace(/^Приготовил: /, '').replace(/ ×\d+$/, '');
+    cnt.set(n, (cnt.get(n) ?? 0) + 1);
+  }
+  const favorite = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0];
+  const strongMl = recent
+    .filter((e) => e.k === 'mk' || e.k === 'use')
+    .reduce(
+      (a, e) =>
+        a +
+        e.ch.reduce((b, c) => {
+          const s = state.stock.find((x) => x.id === c.id);
+          if (!s) return b;
+          const i = ingredientOf(state, s.ing);
+          return b + (i.c === 'strong' && i.u === 'мл' ? -c.d : 0);
+        }, 0),
+      0,
+    );
+  return favorite ? { made: m30.length, strongMl, favorite } : { made: m30.length, strongMl };
+}
+
+/** Рецепты для списка: по числу недостающих, затем по имени (ru). */
+export function sortRecipesForList(state: BarState, recipes: Recipe[]): { r: Recipe; miss: number }[] {
+  return recipes
+    .map((r) => ({ r, miss: missing(state, r).length }))
+    .sort((a, b) => a.miss - b.miss || a.r.name.localeCompare(b.r.name, 'ru'));
+}
+
+/* ---------- тексты журнала (как в первой версии) ---------- */
+
+/** «Выпил 50 мл: Bombay Sapphire» (количество ограничено остатком). */
+export function drinkLogText(state: BarState, item: StockItem, v: number): string {
+  return `Выпил ${fmt(Math.min(v, item.amt))} ${ingredientOf(state, item.ing).u}: ${item.name}`;
+}
+
+/** «Купил 700 мл: Bombay Sapphire». */
+export function buyLogText(state: BarState, item: StockItem, v: number): string {
+  return `Купил ${fmt(v)} ${ingredientOf(state, item.ing).u}: ${item.name}`;
+}
+
+/** «Приготовил: Негрони» / «Приготовил: Негрони ×2». */
+export function makeLogText(r: Recipe, mult: number): string {
+  return `Приготовил: ${r.name}${mult > 1 ? ' ×' + mult : ''}`;
+}
+
+/* ---------- импорт ---------- */
+
+function isObj(x: unknown): x is Record<string, unknown> {
+  return typeof x === 'object' && x !== null && !Array.isArray(x);
+}
+
+/**
+ * Проверка формата (как в первой версии): объект с массивами stock, rec и объектом ing.
+ * shop/log могут отсутствовать — их заполняет normalizeBarState.
+ */
+export function isValidBarState(x: unknown): x is BarState {
+  return isObj(x) && Array.isArray(x.stock) && Array.isArray(x.rec) && isObj(x.ing);
+}
+
+/** Приводит импортированные/загруженные данные к BarState (shop/log по умолчанию []), null если формат не тот. */
+export function normalizeBarState(x: unknown): BarState | null {
+  if (!isValidBarState(x)) return null;
+  const raw = x as unknown as Record<string, unknown>;
+  return {
+    ...x,
+    v: 1,
+    shop: Array.isArray(raw.shop) ? (raw.shop as IngKey[]) : [],
+    log: Array.isArray(raw.log) ? (raw.log as BarState['log']) : [],
+  };
+}
+
+/** Разбор JSON резервной копии; null, если не JSON или не тот формат. */
+export function parseBarState(json: string): BarState | null {
+  try {
+    return normalizeBarState(JSON.parse(json));
+  } catch {
+    return null;
+  }
+}

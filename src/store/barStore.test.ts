@@ -1,0 +1,165 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDemoState } from '../domain/demo';
+import { STORAGE_KEY, getBar } from './barStore';
+import { useUi } from './uiStore';
+
+const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+const byIng = (ing: string) => getBar().stock.find((s) => s.ing === ing)!;
+
+beforeEach(() => {
+  localStorage.clear();
+  getBar().replaceAll(createDemoState());
+});
+
+describe('barStore', () => {
+  it('applyDeltas logs, persists and can be undone once', () => {
+    const gin = byIng('gin');
+    const id = getBar().applyDeltas([{ id: gin.id, d: -50 }], 'Выпил 50 мл: Bombay Sapphire', 'use');
+    expect(id).not.toBeNull();
+    expect(byIng('gin').amt).toBe(400);
+    expect(getBar().log[0]).toMatchObject({ k: 'use', txt: 'Выпил 50 мл: Bombay Sapphire', ch: [{ id: gin.id, d: -50 }] });
+    expect(stored().stock.find((s: { id: string }) => s.id === gin.id).amt).toBe(400);
+
+    getBar().undo(id!);
+    expect(byIng('gin').amt).toBe(450);
+    expect(getBar().log[0].u).toBe(1);
+    getBar().undo(id!);
+    expect(byIng('gin').amt).toBe(450);
+  });
+
+  it('applyDeltas returns null but still logs when nothing changed', () => {
+    const ap = byIng('aperol');
+    expect(getBar().applyDeltas([{ id: ap.id, d: -10 }], 'x', 'use')).toBeNull();
+    expect(getBar().log[0].ch).toEqual([]);
+  });
+
+  it('undo after clamp restores the actual amount', () => {
+    const b = byIng('baileys');
+    const id = getBar().applyDeltas([{ id: b.id, d: -500 }], 'x', 'use')!;
+    expect(byIng('baileys').amt).toBe(0);
+    getBar().undo(id);
+    expect(byIng('baileys').amt).toBe(120);
+  });
+
+  it('addStockItem logs add, removes from shop, is undoable', () => {
+    getBar().addToShop(['tequila', 'tequila', 'mint']);
+    expect(getBar().shop).toEqual(['tequila', 'mint']);
+    const id = getBar().addStockItem({ name: 'Olmeca', ing: 'tequila', amt: 700, size: 500 });
+    const t = byIng('tequila');
+    expect(t).toMatchObject({ name: 'Olmeca', amt: 700, size: 700 });
+    expect(getBar().log[0]).toMatchObject({ id, k: 'add', txt: 'Купил: Olmeca', ch: [{ id: t.id, d: 700 }] });
+    expect(getBar().shop).toEqual(['mint']);
+    getBar().undo(id);
+    expect(byIng('tequila').amt).toBe(0);
+  });
+
+  it('addStockItem forces size 0 for non-мл and defaults the name', () => {
+    getBar().addStockItem({ name: ' ', ing: 'mint', amt: 5, size: 300 });
+    expect(byIng('mint')).toMatchObject({ name: 'Мята (веточки)', size: 0, amt: 5 });
+  });
+
+  it('updateStockItem logs amount change as ed', () => {
+    const g = byIng('gin');
+    const id = getBar().updateStockItem(g.id, { name: 'Gin', amt: 300 });
+    expect(id).not.toBeNull();
+    expect(getBar().log[0]).toMatchObject({ k: 'ed', txt: 'Изменено: Gin', ch: [{ id: g.id, d: -150 }] });
+    expect(getBar().updateStockItem(g.id, { ing: 'lime' })).toBeNull();
+    expect(byIng('lime')).toBeDefined();
+    expect(getBar().stock.find((s) => s.id === g.id)!.size).toBe(0);
+  });
+
+  it('deleteStockItem logs', () => {
+    const g = byIng('gin');
+    getBar().deleteStockItem(g.id);
+    expect(getBar().stock.some((s) => s.id === g.id)).toBe(false);
+    expect(getBar().log[0].txt).toBe('Удалено: Bombay Sapphire');
+  });
+
+  it('makeRecipe deducts and logs, refuses when missing', () => {
+    const neg = getBar().rec.find((r) => r.name === 'Негрони')!;
+    const id = getBar().makeRecipe(neg.id, 2);
+    expect(id).not.toBeNull();
+    expect(byIng('gin').amt).toBe(390);
+    expect(getBar().log[0]).toMatchObject({ k: 'mk', txt: 'Приготовил: Негрони ×2' });
+    const marg = getBar().rec.find((r) => r.name === 'Маргарита')!;
+    expect(getBar().makeRecipe(marg.id, 1)).toBeNull();
+  });
+
+  it('saveRecipe adds and edits with log', () => {
+    getBar().saveRecipe({ name: 'Тест', kind: 'Шот', how: '', items: [{ i: 'gin', a: 10, o: false }] });
+    const r = getBar().rec[getBar().rec.length - 1]!;
+    expect(getBar().log[0].txt).toBe('Новый рецепт: Тест');
+    getBar().saveRecipe({ ...r, name: 'Тест 2' });
+    expect(getBar().rec[getBar().rec.length - 1]).toMatchObject({ id: r.id, name: 'Тест 2' });
+    expect(getBar().log[0].txt).toBe('Рецепт изменён: Тест 2');
+    getBar().deleteRecipe(r.id);
+    expect(getBar().rec.some((x) => x.id === r.id)).toBe(false);
+  });
+
+  it('addIngredient creates c_ key', () => {
+    const k = getBar().addIngredient({ n: 'Мескаль', u: 'мл', c: 'strong' });
+    expect(k).toMatch(/^c_/);
+    expect(getBar().ing[k].n).toBe('Мескаль');
+  });
+
+  it('log is capped at 500', () => {
+    const g = byIng('gin');
+    for (let i = 0; i < 510; i++) getBar().applyDeltas([{ id: g.id, d: 1 }], 'x', 'buy');
+    expect(getBar().log.length).toBe(500);
+  });
+
+  it('wipeStock keeps recipes', () => {
+    const n = getBar().rec.length;
+    getBar().addToShop(['gin']);
+    getBar().wipeStock();
+    expect(getBar().stock).toEqual([]);
+    expect(getBar().shop).toEqual([]);
+    expect(getBar().rec.length).toBe(n);
+    expect(getBar().log.map((e) => e.txt)).toEqual(['Склад очищен']);
+    expect(stored().stock).toEqual([]);
+  });
+
+  it('replaceAll normalizes; stored JSON has only data fields', () => {
+    getBar().replaceAll({ ...createDemoState(), shop: undefined as unknown as string[] });
+    expect(getBar().shop).toEqual([]);
+    expect(Object.keys(stored()).sort()).toEqual(['ing', 'log', 'rec', 'shop', 'stock', 'v']);
+  });
+
+  it('persists and reloads through localStorage', async () => {
+    const g = byIng('gin');
+    getBar().applyDeltas([{ id: g.id, d: -100 }], 'x', 'use');
+    vi.resetModules();
+    const fresh = await import('./barStore');
+    expect(fresh.getBar().stock.find((s) => s.id === g.id)!.amt).toBe(350);
+    expect(fresh.getBar().log[0].txt).toBe('x');
+  });
+
+  it('loads demo and saves it when storage is empty or broken', async () => {
+    localStorage.setItem(STORAGE_KEY, '{broken');
+    vi.resetModules();
+    const fresh = await import('./barStore');
+    expect(fresh.getBar().stock.length).toBe(createDemoState().stock.length);
+    expect(stored().stock.length).toBe(createDemoState().stock.length);
+  });
+
+  it('loads v1 data without shop/log', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, ing: {}, stock: [], rec: [] }));
+    vi.resetModules();
+    const fresh = await import('./barStore');
+    expect(fresh.getBar().log).toEqual([]);
+    expect(fresh.getBar().shop).toEqual([]);
+  });
+});
+
+describe('uiStore', () => {
+  it('shows toasts with incrementing key and hides', () => {
+    useUi.getState().showToast('a', 'id1');
+    const k1 = useUi.getState().toast!.key;
+    expect(useUi.getState().toast).toMatchObject({ text: 'a', undoId: 'id1' });
+    useUi.getState().showToast('b');
+    expect(useUi.getState().toast!.key).toBe(k1 + 1);
+    expect(useUi.getState().toast!.undoId).toBeUndefined();
+    useUi.getState().hideToast();
+    expect(useUi.getState().toast).toBeNull();
+  });
+});

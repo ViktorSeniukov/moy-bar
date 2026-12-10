@@ -1,0 +1,2 @@
+.empty { text-align: center; padding: 40px 16px; color: var(--mut); }
+.empty b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }

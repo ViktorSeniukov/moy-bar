@@ -1,0 +1,13 @@
+.chip {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] { background: var(--g2); border-color: var(--g2); color: #fff; }
+@media (pointer: coarse) { .chip { min-height: 44px; } }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }

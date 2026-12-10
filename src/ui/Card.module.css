@@ -1,0 +1,2 @@
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.title { font-size: 22px; }

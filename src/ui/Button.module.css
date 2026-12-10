@@ -1,0 +1,26 @@
+.btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--g2);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  line-height: 1.2;
+}
+@media (hover: hover) { .btn:hover { filter: brightness(1.1); } }
+.btn:disabled { opacity: .45; cursor: default; filter: none; }
+.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+.brass { background: var(--brass); color: #1d1404; }
+.danger { background: var(--bad); color: #fff; border-color: transparent; }
+.sm { min-height: 40px; padding: 0 12px; font-size: 14px; }
+.icon { width: 44px; padding: 0; }
+.sm.icon { width: 40px; }
+/* мелкие кнопки остаются удобной целью для пальца */
+@media (pointer: coarse) { .sm { min-height: 44px; } .sm.icon { width: 44px; } }

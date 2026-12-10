@@ -1,0 +1,55 @@
+/* VOICE: тёплый домашний бар, спокойный и точный, как хорошая барная карта
+   COLOUR/TYPE: бутылочно-зелёный, латунь, белый; ночью тёмное стекло. Yeseva One + Manrope */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f5f1, #0b1512);
+  --card: light-dark(#fff, #12221d);
+  --ink: light-dark(#16201c, #e8efe9);
+  --mut: light-dark(#5b6a63, #97aaa1);
+  --line: light-dark(#e2e1da, #223830);
+  --g: #12493a;
+  --g2: light-dark(#12493a, #2c7a60);
+  --brass: #c4912f;
+  --ok: light-dark(#1b7a4c, #52c58d);
+  --warn: light-dark(#a3620a, #e6a74c);
+  --bad: light-dark(#b2382b, #ef7d6f);
+  --glass: light-dark(#eef3f0, #1b2f28);
+  --gl: light-dark(#9fb3aa, #4a675b);
+  --serif: "Yeseva One", Georgia, serif;
+  --sans: Manrope, system-ui, sans-serif;
+  --nav-h: 76px;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 var(--sans);
+  overflow-x: clip;
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+}
+@media (min-width: 761px) { body { padding-bottom: 0; } }
+
+h1, h2, h3 { font-family: var(--serif); font-weight: 400; line-height: 1.1; margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+input, select, textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 16px;
+}
+input[type='checkbox'] { width: 18px; min-height: 18px; padding: 0; accent-color: var(--g2); }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Общая ширина страницы (шапка и контент). */
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 max(4vw, 16px); }

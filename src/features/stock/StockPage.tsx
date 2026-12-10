@@ -1,0 +1,53 @@
+import { ingredientOf } from '../../domain/logic';
+import { CATEGORIES } from '../../domain/seed';
+import type { Category, StockItem } from '../../domain/types';
+import { useBar } from '../../store/barStore';
+import { openSheet } from '../../app/sheets';
+import { useView } from '../../app/view';
+import { Button, CardGrid, DemoNote, EmptyState, GroupHeading, SearchInput, Toolbar } from '../../ui';
+import { StockCard } from './StockCard';
+
+/** Склад: поиск, группы по разделам, карточки бутылок. */
+export function StockPage() {
+  const st = useBar();
+  const q = useView((v) => v.stockQuery);
+  const setView = useView((v) => v.set);
+  const qq = q.trim().toLowerCase();
+  const items = st.stock.filter((s) => !qq || `${s.name} ${ingredientOf(st, s.ing).n}`.toLowerCase().includes(qq));
+  const catOf = (s: StockItem): Category => {
+    const c = ingredientOf(st, s.ing).c;
+    return c in CATEGORIES ? c : 'fresh';
+  };
+  const groups = (Object.keys(CATEGORIES) as Category[])
+    .map((c) => ({
+      c,
+      list: items
+        .filter((s) => catOf(s) === c)
+        .sort((a, b) => Number(b.amt > 0) - Number(a.amt > 0) || a.name.localeCompare(b.name, 'ru')),
+    }))
+    .filter((g) => g.list.length);
+
+  return (
+    <>
+      <Toolbar>
+        <SearchInput placeholder="Поиск по складу" aria-label="Поиск по складу" value={q} onChange={(e) => setView({ stockQuery: e.target.value })} />
+        <Button variant="brass" onClick={() => openSheet({ t: 'new' })}>+ Купил новое</Button>
+      </Toolbar>
+      <DemoNote show={!st.log.length} />
+      {groups.length ? (
+        groups.map((g) => (
+          <section key={g.c} aria-label={CATEGORIES[g.c]}>
+            <GroupHeading>{CATEGORIES[g.c]}</GroupHeading>
+            <CardGrid>
+              {g.list.map((s) => (
+                <StockCard key={s.id} item={s} ingredient={ingredientOf(st, s.ing)} />
+              ))}
+            </CardGrid>
+          </section>
+        ))
+      ) : (
+        <EmptyState title="Пусто" text={qq ? 'Ничего не нашлось.' : 'Добавьте первую бутылку кнопкой «Купил новое».'} />
+      )}
+    </>
+  );
+}

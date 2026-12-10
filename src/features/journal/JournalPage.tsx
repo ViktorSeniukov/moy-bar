@@ -1,0 +1,85 @@
+import { statsLast30 } from '../../domain/logic';
+import type { LogKind } from '../../domain/types';
+import { fmt, formatLogDate } from '../../lib/format';
+import { useBar } from '../../store/barStore';
+import { openSheet } from '../../app/sheets';
+import { toast, undoLog } from '../../app/notify';
+import { SyncCard } from '../../sync/SyncCard';
+import { useCloud } from '../../sync/useCloud';
+import { Button, Card, CardTitle, Column, ConfirmButton, GroupHeading, ListRow, Muted, Row, TwoColumns, cx } from '../../ui';
+import s from './Journal.module.css';
+
+const KIND: Record<LogKind, string> = { buy: 'Купил', use: 'Выпил', mk: 'Коктейль', ed: 'Правка', add: 'Новая позиция' };
+
+/** Журнал действий с отменой, статистика за 30 дней, синхронизация и данные. */
+export function JournalPage() {
+  const st = useBar();
+  const stats = statsLast30(st, Date.now());
+  const cloudReady = useCloud((c) => c.status === 'ready');
+  return (
+    <TwoColumns>
+      <section>
+        <GroupHeading first>Журнал</GroupHeading>
+        <Card>
+          {st.log.length ? (
+            st.log.map((e) => (
+              <ListRow key={e.id} className={cx(e.u && s.undone)}>
+                <span>
+                  <span className={s.t}>{formatLogDate(e.t)} · {KIND[e.k] ?? ''}</span>
+                  <br />
+                  <span className={s.x}>{e.txt}</span>
+                </span>
+                {e.u ? (
+                  <Muted small>отменено</Muted>
+                ) : e.ch.length ? (
+                  <Button size="sm" variant="ghost" onClick={() => undoLog(e.id)}>Отменить</Button>
+                ) : null}
+              </ListRow>
+            ))
+          ) : (
+            <Muted as="p" className={s.flat}>Здесь появятся покупки, выпитое и приготовленные коктейли. Любое действие можно отменить.</Muted>
+          )}
+        </Card>
+      </section>
+      <Column>
+        <Card>
+          <CardTitle>За 30 дней</CardTitle>
+          <div className={s.stats}>
+            <div className={s.stat}>
+              <div className={s.big}>{stats.made}</div>
+              <Muted small>коктейлей и шотов</Muted>
+            </div>
+            <div className={s.stat}>
+              <div className={s.big}>{fmt(Math.round(stats.strongMl))}</div>
+              <Muted small>мл крепкого</Muted>
+            </div>
+          </div>
+          {stats.favorite && (
+            <p className={s.fav}>
+              Любимый: <b>{stats.favorite[0]}</b> ({stats.favorite[1]})
+            </p>
+          )}
+        </Card>
+        <SyncCard />
+        <Card>
+          <CardTitle>Данные</CardTitle>
+          <Muted as="p" className={s.note}>
+            {cloudReady
+              ? 'Данные синхронизируются через облако. Резервная копия на всякий случай:'
+              : 'Сейчас данные хранятся только в этом браузере. Резервная копия поможет перенести бар на другое устройство.'}
+          </Muted>
+          <Row>
+            <Button size="sm" onClick={() => openSheet({ t: 'export' })}>Экспорт</Button>
+            <Button size="sm" variant="ghost" onClick={() => openSheet({ t: 'import' })}>Импорт</Button>
+            <ConfirmButton size="sm" confirmText="Заменить всё демо?" onConfirm={() => { useBar.getState().resetDemo(); toast('Загружены демо-данные'); }}>
+              Демо-данные
+            </ConfirmButton>
+            <ConfirmButton size="sm" confirmText="Точно очистить склад?" onConfirm={() => { useBar.getState().wipeStock(); toast('Склад очищен, рецепты оставлены'); }}>
+              Очистить всё
+            </ConfirmButton>
+          </Row>
+        </Card>
+      </Column>
+    </TwoColumns>
+  );
+}

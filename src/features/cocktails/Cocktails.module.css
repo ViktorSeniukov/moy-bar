@@ -1,0 +1,33 @@
+.tools { flex: 1 1 320px; justify-content: flex-end; }
+.search { max-width: 260px; }
+.list { margin-top: 14px; }
+.rc { display: flex; flex-direction: column; gap: 8px; border-top: 4px solid var(--line); }
+.ok { border-top-color: var(--ok); }
+.one { border-top-color: var(--warn); }
+.rh { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.rh h3 { font-size: 22px; overflow-wrap: anywhere; }
+.tag { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--glass); color: var(--mut); white-space: nowrap; }
+.st { margin: 0; font-size: 14px; font-weight: 600; }
+.good { color: var(--ok); }
+.warn { color: var(--warn); }
+.ing { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.ing li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.q { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--mut); }
+.y .mk { color: var(--ok); }
+.n .mk { color: var(--bad); }
+.n { font-weight: 600; }
+.o { color: var(--mut); }
+.ing em { font-style: normal; font-size: 12px; }
+.how { margin: 0; font-size: 14px; color: var(--mut); }
+.actions { margin-top: auto; padding-top: 4px; }
+/* лист «Приготовил» */
+.mult { margin-top: 8px; }
+.deduct { margin-top: 12px; }
+.short { margin-top: 10px; }
+/* лист «Рецепт» */
+.irow { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto 44px; gap: 6px; align-items: center; margin-top: 6px; }
+.opt { margin: 0; font-weight: 500; font-size: 13px; display: flex; gap: 4px; align-items: center; min-height: 44px; cursor: pointer; }
+.addrow { margin-top: 8px; }
+.lab { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 4px; }
+.lab span { font-weight: 400; color: var(--mut); }
+@media (max-width: 400px) { .irow { grid-template-columns: minmax(0, 1fr) 64px auto 44px; } }

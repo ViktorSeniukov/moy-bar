@@ -1,0 +1,34 @@
+.card { margin-top: 14px; }
+.p { font-size: 14px; }
+.mut { color: var(--mut); }
+.last { margin-bottom: 0; }
+.me { font-size: 14px; margin: 0 0 8px; }
+.sub { font-size: 14px; margin: 0; color: var(--mut); }
+.subGap { font-size: 14px; margin: 12px 0 0; color: var(--mut); }
+.note { font-size: 13px; margin: 6px 0 0; color: var(--mut); }
+.warn { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--warn); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rowTop { composes: row; margin-top: 12px; }
+.form { composes: row; margin-top: 10px; }
+.input {
+  flex: 1 1 200px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.li span { overflow-wrap: anywhere; }

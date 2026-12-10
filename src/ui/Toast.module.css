@@ -1,0 +1,24 @@
+.toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  z-index: 60;
+  background: #13241f;
+  color: #eef4f0;
+  border-radius: 12px;
+  padding: 8px 8px 8px 16px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+  max-width: calc(100% - 24px);
+  min-height: 52px;
+  width: max-content;
+  animation: up .18s ease-out;
+}
+.toast span { overflow-wrap: anywhere; }
+.undo { min-height: 36px !important; background: transparent !important; color: #f0c770 !important; }
+@media (pointer: coarse) { .undo { min-height: 44px !important; } }
+@media (min-width: 761px) { .toast { bottom: 24px; } }
+@keyframes up { from { transform: translate(-50%, 10px); opacity: 0; } }

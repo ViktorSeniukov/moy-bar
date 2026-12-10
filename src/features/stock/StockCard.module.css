@@ -1,0 +1,8 @@
+.sc { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; }
+.out { opacity: .62; }
+.si { min-width: 0; }
+.name { display: block; font: 700 16px/1.25 var(--sans); overflow-wrap: anywhere; }
+.ing { display: block; color: var(--mut); font-size: 13px; }
+.amt { display: block; font-size: 14px; font-weight: 600; margin: 4px 0 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.low .amt { color: var(--warn); }
+.out .amt { color: var(--bad); }
