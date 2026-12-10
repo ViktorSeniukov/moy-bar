@@ -24,8 +24,8 @@
 
 .term { color: var(--wine); font-weight: 700; }
 .dl { margin: 14px 0 0; display: grid; gap: 6px; }
-.dlRow { display: grid; grid-template-columns: minmax(84px, 36%) minmax(0, 1fr); gap: 0 18px; align-items: baseline; }
-.dlRow dt { text-align: right; position: relative; }
+.dlRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; align-items: baseline; }
+.dlRow dt { text-align: left; position: relative; }
 .dlRow dt::after {
   content: '';
   position: absolute;
