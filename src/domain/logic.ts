@@ -24,15 +24,32 @@ export function missing(state: BarState, r: Recipe, mult = 1): IngKey[] {
 }
 
 /** Списания для приготовления: по каждому ингредиенту сначала из позиций с меньшим остатком (amt>0). */
-export function recipeDeductions(state: BarState, r: Recipe, mult: number): Delta[] {
+/** Выбор бутылки по ингредиенту: из какой позиции склада списывать в первую очередь. */
+export type SourcePick = Partial<Record<IngKey, string>>;
+
+/** Позиции склада, из которых можно списать ингредиент (остаток > 0), сначала с меньшим остатком. */
+export function stockSources(state: BarState, ing: IngKey): StockItem[] {
+  return state.stock.filter((s) => s.ing === ing && s.amt > 0).sort((a, b) => a.amt - b.amt);
+}
+
+/**
+ * Что спишется при приготовлении. По умолчанию — сначала из позиций с меньшим остатком.
+ * Если для ингредиента выбрана бутылка (`pick`), списываем сначала из неё, нехватку добираем из остальных.
+ */
+export function recipeDeductions(state: BarState, r: Recipe, mult: number, pick: SourcePick = {}): Delta[] {
   const ch: Delta[] = [];
+  const left = new Map(state.stock.map((s) => [s.id, s.amt]));
   for (const it of r.items) {
     let need = it.a * mult;
-    const src = state.stock.filter((s) => s.ing === it.i && s.amt > 0).sort((a, b) => a.amt - b.amt);
+    const all = stockSources(state, it.i);
+    const first = all.find((s) => s.id === pick[it.i]);
+    const src = first ? [first, ...all.filter((s) => s !== first)] : all;
     for (const s of src) {
       if (need <= 0) break;
-      const t = Math.min(s.amt, need);
+      const t = Math.min(left.get(s.id) ?? 0, need);
+      if (t <= 0) continue;
       ch.push({ id: s.id, d: -t });
+      left.set(s.id, (left.get(s.id) ?? 0) - t);
       need -= t;
     }
   }

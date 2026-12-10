@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { have, ingredientOf, missing } from '../../domain/logic';
+import { have, ingredientOf, missing, stockSources, type SourcePick } from '../../domain/logic';
 import type { RecipeKind } from '../../domain/types';
 import { fmt, parseNum } from '../../lib/format';
 import { useBar } from '../../store/barStore';
@@ -7,16 +7,17 @@ import { toast } from '../../app/notify';
 import { Button, Chip, ChipRow, ConfirmButton, Field, Grid2, Hint, IngredientSelect, Sheet, cx } from '../../ui';
 import s from './Cocktails.module.css';
 
-/** «Приготовил»: порции ×1–×4, что спишется, предупреждение о нехватке. */
+/** «Приготовил»: порции ×1–×4, что спишется, из какой бутылки, предупреждение о нехватке. */
 export function MakeSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const st = useBar();
   const r = st.rec.find((x) => x.id === id);
   const [m, setM] = useState(1);
+  const [pick, setPick] = useState<SourcePick>({});
   if (!r) return null;
   const short = missing(st, r, m);
   const submit = () => {
     if (short.length) return false;
-    const logId = useBar.getState().makeRecipe(r.id, m);
+    const logId = useBar.getState().makeRecipe(r.id, m, pick);
     toast(`Приготовил: ${r.name}${m > 1 ? ' ×' + m : ''}`, logId);
   };
   return (
@@ -30,11 +31,26 @@ export function MakeSheet({ id, onClose }: { id: string; onClose: () => void }) 
         {r.items.map((x, idx) => {
           const i = ingredientOf(st, x.i);
           const ok = have(st, x.i) + 1e-9 >= x.a * m;
+          const src = stockSources(st, x.i);
+          const firstOfIng = r.items.findIndex((y) => y.i === x.i) === idx;
           return (
             <li key={idx} className={ok ? s.y : x.o ? s.o : s.n}>
               <span className={s.mk} aria-hidden="true">−</span>
               <span>{i.n}</span>
               <span className={s.q}>{fmt(x.a * m)} {i.u}</span>
+              {firstOfIng && src.length > 1 && (
+                <select
+                  className={s.src}
+                  aria-label={`Из какой бутылки: ${i.n}`}
+                  value={pick[x.i] ?? ''}
+                  onChange={(e) => setPick((p) => ({ ...p, [x.i]: e.target.value || undefined }))}
+                >
+                  <option value="">Сначала початые</option>
+                  {src.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name} · ост. {fmt(b.amt)} {i.u}</option>
+                  ))}
+                </select>
+              )}
             </li>
           );
         })}

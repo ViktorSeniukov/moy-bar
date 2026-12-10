@@ -22,8 +22,8 @@ export interface BarActions {
   deleteStockItem(id: string): void;
   /** Новый пользовательский ингредиент, ключ 'c_' + uid(). */
   addIngredient(i: Ingredient): IngKey;
-  /** Списывает рецепт ×mult. null, если чего-то не хватает или рецепт не найден. */
-  makeRecipe(recipeId: string, mult: number): string | null;
+  /** Списывает рецепт ×mult (null, если чего-то не хватает); `pick` — из какой бутылки брать ингредиент в первую очередь. */
+  makeRecipe(recipeId: string, mult: number, pick?: L.SourcePick): string | null;
   /** Сохраняет рецепт (с id — изменить, без — добавить), запись 'ed'. */
   saveRecipe(r: Omit<Recipe, 'id'> & { id?: string }): void;
   deleteRecipe(id: string): void;
@@ -134,11 +134,11 @@ export const useBar = create<BarStore>()((set, get) => {
       return k;
     },
 
-    makeRecipe(recipeId, mult) {
+    makeRecipe(recipeId, mult, pick) {
       const s = get();
       const r = s.rec.find((x) => x.id === recipeId);
       if (!r || !(mult > 0) || L.missing(s, r, mult).length) return null;
-      const { patch, id } = apply(s, L.recipeDeductions(s, r, mult), L.makeLogText(r, mult), 'mk');
+      const { patch, id } = apply(s, L.recipeDeductions(s, r, mult, pick), L.makeLogText(r, mult), 'mk');
       set(patch);
       return id;
     },

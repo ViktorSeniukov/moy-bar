@@ -50,6 +50,26 @@ describe('recipeDeductions', () => {
       { id: 'small', d: -20 }, { id: 'big', d: -40 }, { id: 'c', d: -60 },
     ]);
   });
+  it('takes from the picked bottle first', () => {
+    const s = base([item('beluga', 'gin', 300), item('cheap', 'gin', 100), item('c', 'campari', 400)]);
+    expect(recipeDeductions(s, negroni, 1, { gin: 'beluga' })).toEqual([{ id: 'beluga', d: -30 }, { id: 'c', d: -30 }]);
+  });
+  it('tops up from other bottles when the picked one runs short', () => {
+    const s = base([item('beluga', 'gin', 20), item('cheap', 'gin', 100), item('c', 'campari', 400)]);
+    expect(recipeDeductions(s, negroni, 1, { gin: 'beluga' })).toEqual([
+      { id: 'beluga', d: -20 }, { id: 'cheap', d: -10 }, { id: 'c', d: -30 },
+    ]);
+  });
+  it('ignores an unknown or empty pick', () => {
+    const s = base([item('a', 'gin', 300), item('b', 'gin', 100), item('e', 'gin', 0), item('c', 'campari', 400)]);
+    expect(recipeDeductions(s, negroni, 1, { gin: 'e' })[0]).toEqual({ id: 'b', d: -30 });
+    expect(recipeDeductions(s, negroni, 1, { gin: 'nope' })[0]).toEqual({ id: 'b', d: -30 });
+  });
+  it('does not overdraw a bottle when an ingredient repeats', () => {
+    const r: Recipe = { ...negroni, items: [{ i: 'gin', a: 30, o: false }, { i: 'gin', a: 30, o: false }] };
+    const s = base([item('a', 'gin', 40), item('b', 'gin', 100)]);
+    expect(recipeDeductions(s, r, 1)).toEqual([{ id: 'a', d: -30 }, { id: 'a', d: -10 }, { id: 'b', d: -20 }]);
+  });
 });
 
 describe('applyDeltas / revertDeltas', () => {

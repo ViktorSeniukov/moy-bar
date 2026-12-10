@@ -23,6 +23,7 @@
 /* лист «Приготовил» */
 .mult { margin-top: 8px; }
 .deduct { margin-top: 12px; }
+.src { grid-column: 2 / -1; font-weight: 400; font-size: 14px; min-height: 40px; }
 .short { margin-top: 10px; }
 /* лист «Рецепт» */
 .irow { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto 44px; gap: 6px; align-items: center; margin-top: 6px; }

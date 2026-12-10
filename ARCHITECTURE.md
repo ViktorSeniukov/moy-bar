@@ -50,7 +50,9 @@ src/
 have(state: BarState, ing: IngKey): number
 ingredientOf(state: BarState, key: IngKey): Ingredient            // неизвестный ключ → {n:key,u:'мл',c:'fresh'}
 missing(state: BarState, r: Recipe, mult?: number): IngKey[]      // уникальные, только не-опциональные
-recipeDeductions(state: BarState, r: Recipe, mult: number): Delta[] // сначала из позиций с меньшим остатком
+stockSources(state: BarState, ing: IngKey): StockItem[]            // позиции с остатком > 0, по возрастанию остатка
+recipeDeductions(state: BarState, r: Recipe, mult: number, pick?: SourcePick): Delta[]
+  // сначала из выбранной бутылки (pick[ing] = StockItem.id), затем из позиций с меньшим остатком
 applyDeltas(stock: StockItem[], ch: Delta[]): { stock: StockItem[]; applied: Delta[] } // clamp ≥0, r3, applied = фактические
 revertDeltas(stock: StockItem[], ch: Delta[]): StockItem[]
 buyRecommendations(state): { ing: IngKey; unlocks: string[]; near: { name: string; others: IngKey[] }[] }[]
@@ -70,7 +72,7 @@ addStockItem(p: { name: string; ing: IngKey; amt: number; size: number }): strin
 updateStockItem(id: string, p: { name?: string; ing?: IngKey; amt?: number; size?: number }): string | null
 deleteStockItem(id: string): void
 addIngredient(i: Ingredient): IngKey                               // ключ 'c_' + uid()
-makeRecipe(recipeId: string, mult: number): string | null
+makeRecipe(recipeId: string, mult: number, pick?: SourcePick): string | null
 saveRecipe(r: Omit<Recipe, 'id'> & { id?: string }): void
 deleteRecipe(id: string): void
 addToShop(keys: IngKey[]): void

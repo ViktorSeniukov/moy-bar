@@ -85,6 +85,16 @@ describe('barStore', () => {
     expect(getBar().makeRecipe(marg.id, 1)).toBeNull();
   });
 
+  it('makeRecipe uses the picked bottle', () => {
+    const neg = getBar().rec.find((r) => r.name === 'Негрони')!;
+    getBar().addStockItem({ name: 'Второй джин', ing: 'gin', amt: 300, size: 700 });
+    const other = getBar().stock.find((s) => s.name === 'Второй джин')!.id;
+    const before = byIng('gin').amt;
+    expect(getBar().makeRecipe(neg.id, 1, { gin: other })).not.toBeNull();
+    expect(getBar().stock.find((s) => s.id === other)!.amt).toBe(270);
+    expect(byIng('gin').amt).toBe(before);
+  });
+
   it('saveRecipe adds and edits with log', () => {
     getBar().saveRecipe({ name: 'Тест', kind: 'Шот', how: '', items: [{ i: 'gin', a: 10, o: false }] });
     const r = getBar().rec[getBar().rec.length - 1]!;
