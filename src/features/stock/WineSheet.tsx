@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ingredientOf } from '../../domain/logic';
-import { WINE_SCALES, liquidColor, wineTypeLabel } from '../../domain/wine';
+import { WINE_SCALES, formatTemp, liquidColor, wineTypeLabel } from '../../domain/wine';
 import { fmt } from '../../lib/format';
 import { useBar } from '../../store/barStore';
 import { openSheet } from '../../app/sheets';
@@ -26,7 +26,7 @@ export function WineSheet({ id, onClose }: { id: string; onClose: () => void }) 
     ] as [string, string | undefined][]
   ).filter((r): r is [string, string] => !!r[1]);
   const tasting = ([['Аромат', w.aroma], ['Вкус', w.taste]] as [string, string | undefined][]).filter((r): r is [string, string] => !!r[1]);
-  const serve = ([['Температура подачи', w.temp], ['Крепость', w.abv ? `${fmt(w.abv)}% vol` : undefined]] as [string, string | undefined][]).filter(
+  const serve = ([['Температура подачи', formatTemp(w.temp)], ['Крепость', w.abv ? `${fmt(w.abv)}% vol` : undefined]] as [string, string | undefined][]).filter(
     (r): r is [string, string] => !!r[1],
   );
   const scales = WINE_SCALES.filter((x) => w[x.key]);

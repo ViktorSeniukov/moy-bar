@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CATEGORY_COLORS } from './seed';
 import type { BarState } from './types';
-import { WINE_COLORS, WINE_KINDS, cleanWineInfo, isWine, liquidColor, parsePairing, wineSubtitle, wineTypeLabel } from './wine';
+import { WINE_COLORS, WINE_KINDS, cleanWineInfo, isWine, liquidColor, formatTemp, parsePairing, tempInput, wineSubtitle, wineTypeLabel } from './wine';
 import { createDefaultIngredients } from './demo';
 
 const st: Pick<BarState, 'ing'> = { ing: { ...createDefaultIngredients(), c_x: { n: 'Своё', u: 'мл', c: 'liq' } } };
@@ -88,5 +88,20 @@ describe('isWine / liquidColor', () => {
     expect(liquidColor(custom, { ing: 'c_w' })).toBe(CATEGORY_COLORS.wine);
     const proto = { ing: { ...st.ing, constructor: { n: 'x', u: 'мл' as const, c: 'wine' as const } } };
     expect(liquidColor(proto, { ing: 'constructor' })).toBe(CATEGORY_COLORS.wine);
+  });
+});
+
+describe('температура подачи', () => {
+  it('tempInput убирает «°C» для поля ввода', () => {
+    expect(tempInput('10–12 °C')).toBe('10–12');
+    expect(tempInput('8 С')).toBe('8');
+    expect(tempInput('16-18')).toBe('16-18');
+    expect(tempInput(undefined)).toBe('');
+  });
+  it('formatTemp показывает с «°C» и длинным тире', () => {
+    expect(formatTemp('10-12')).toBe('10–12 °C');
+    expect(formatTemp('10 — 12 °C')).toBe('10–12 °C');
+    expect(formatTemp('8')).toBe('8 °C');
+    expect(formatTemp('')).toBeUndefined();
   });
 });

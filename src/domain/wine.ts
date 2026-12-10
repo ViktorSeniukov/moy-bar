@@ -92,6 +92,19 @@ export function cleanWineInfo(w: unknown): WineInfo | undefined {
 }
 
 /** Текст из поля «С чем пить» → список: по строкам или через «;» (запятые внутри пунктов сохраняются). */
+const TEMP_UNIT = /\s*°?\s*[CС]\s*$/i;
+
+/** Температура подачи для поля ввода: без «°C» (единица — в подписи поля). */
+export function tempInput(t?: string): string {
+  return (t ?? '').replace(TEMP_UNIT, '').trim();
+}
+
+/** Температура подачи для карточки: «10-12» и «10–12 °C» → «10–12 °C»; пусто → undefined. */
+export function formatTemp(t?: string): string | undefined {
+  const v = tempInput(t).replace(/(\d)\s*[-–—]\s*(\d)/, '$1–$2');
+  return v ? `${v} °C` : undefined;
+}
+
 export function parsePairing(text: string): string[] {
   return text
     .split(/[\n;]/)
