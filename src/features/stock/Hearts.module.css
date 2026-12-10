@@ -1,0 +1,26 @@
+.row {
+  --heart: light-dark(#a3243f, #e7788e);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  vertical-align: middle;
+}
+.h { width: 18px; height: 18px; display: block; }
+.h path { fill: transparent; stroke: var(--heart); stroke-width: 1.6; opacity: .45; }
+.h.on path { fill: var(--heart); opacity: 1; }
+.input { gap: 0; margin-left: -6px; }
+.btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn .h { width: 24px; height: 24px; }
+@media (hover: hover) { .btn:hover .h path { opacity: 1; } }
+@media (pointer: coarse) { .btn { width: 44px; height: 44px; } }

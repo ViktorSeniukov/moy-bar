@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDemoState } from '../domain/demo';
-import { STORAGE_KEY, getBar } from './barStore';
+import { STORAGE_KEY, getBar, pickState } from './barStore';
 import { useUi } from './uiStore';
 
 const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
@@ -158,6 +158,75 @@ describe('barStore', () => {
     const fresh = await import('./barStore');
     expect(fresh.getBar().log).toEqual([]);
     expect(fresh.getBar().shop).toEqual([]);
+  });
+});
+
+describe('barStore: вино', () => {
+  const byName = (n: string) => getBar().stock.find((s) => s.name === n)!;
+
+  it('addStockItem stores cleaned wine info for wine ingredients', () => {
+    const id = getBar().addStockItem({
+      name: 'Мерло', ing: 'wine_red', amt: 750, size: 750,
+      wine: { grape: '  Мерло ', year: 2021, body: 7 as never, country: '', pair: [' Сыр ', ''] },
+    });
+    expect(byName('Мерло').wine).toEqual({ grape: 'Мерло', year: 2021, pair: ['Сыр'] });
+    expect(getBar().log[0]).toMatchObject({ id, k: 'add', txt: 'Купил: Мерло' });
+  });
+
+  it('addStockItem ignores wine for non-wine ingredients and empty info', () => {
+    getBar().addStockItem({ name: 'Olmeca', ing: 'tequila', amt: 700, size: 700, wine: { grape: 'x' } });
+    expect('wine' in byName('Olmeca')).toBe(false);
+    getBar().addStockItem({ name: 'Пусто', ing: 'wine_rose', amt: 750, size: 750, wine: { grape: ' ' } });
+    expect('wine' in byName('Пусто')).toBe(false);
+  });
+
+  it('updateStockItem: undefined keeps, object replaces (cleaned), null removes; logs ed', () => {
+    const r = byName('Rioja Crianza');
+    const before = r.wine;
+    getBar().updateStockItem(r.id, { name: 'Rioja' });
+    expect(byName('Rioja').wine).toEqual(before);
+
+    const logId = getBar().updateStockItem(r.id, { wine: { ...before, rating: 5, notes: '  отлично ' } });
+    expect(logId).toBeNull();
+    expect(byName('Rioja').wine).toEqual({ ...before, rating: 5, notes: 'отлично' });
+    expect(getBar().log[0]).toMatchObject({ k: 'ed', txt: 'Изменено: Rioja', ch: [] });
+
+    getBar().updateStockItem(r.id, { wine: null });
+    expect('wine' in byName('Rioja')).toBe(false);
+    expect(getBar().log[0].txt).toBe('Изменено: Rioja');
+  });
+
+  it('updateStockItem: empty info removes the field', () => {
+    const r = byName('Rioja Crianza');
+    getBar().updateStockItem(r.id, { wine: { grape: '' } });
+    expect('wine' in byName('Rioja Crianza')).toBe(false);
+  });
+
+  it('updateStockItem: switching to non-wine ingredient drops wine, wine→wine keeps it', () => {
+    const g = byName('Tanasković Grašac');
+    getBar().updateStockItem(g.id, { ing: 'wine_orange' });
+    expect(byName('Tanasković Grašac').wine?.producer).toBe('Tanasković');
+    getBar().updateStockItem(g.id, { ing: 'verm_d', wine: { grape: 'x' } });
+    expect('wine' in byName('Tanasković Grašac')).toBe(false);
+  });
+
+  it('wine info is persisted, exported and survives replaceAll', () => {
+    const g = byName('Tanasković Grašac');
+    const st = stored();
+    expect(st.stock.find((s: { id: string }) => s.id === g.id).wine).toEqual(g.wine);
+    const exp = JSON.parse(JSON.stringify(pickState(getBar())));
+    getBar().wipeStock();
+    getBar().replaceAll(exp);
+    expect(byName('Tanasković Grašac').wine).toEqual(g.wine);
+    expect(getBar().ing.prosecco.c).toBe('wine');
+  });
+
+  it('loads old v1 data: adds wine kinds, moves prosecco', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, ing: { prosecco: { n: 'Просекко', u: 'мл', c: 'liq' } }, stock: [], rec: [] }));
+    vi.resetModules();
+    const fresh = await import('./barStore');
+    expect(fresh.getBar().ing.prosecco).toEqual({ n: 'Просекко', u: 'мл', c: 'wine' });
+    expect(fresh.getBar().ing.wine_red.c).toBe('wine');
   });
 });
 

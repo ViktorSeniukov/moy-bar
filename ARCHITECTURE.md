@@ -13,7 +13,8 @@ src/
   domain/          чистая логика, без React и без браузерных API
     types.ts       типы (готово)
     seed.ts        справочники и демо-данные (готово)
-    logic.ts       расчёты: наличие, сверка рецептов, списание, рекомендации, статистика
+    logic.ts       расчёты: наличие, сверка рецептов, списание, рекомендации, статистика, импорт/миграция
+    wine.ts        раздел «Вино»: виды, подписи, cleanWineInfo и помощники карточки вина
     demo.ts        createDemoState(), createEmptyStock()
     *.test.ts
   lib/
@@ -61,15 +62,47 @@ lowStock(state): StockItem[]                                      // amt<=0 ил
 stockLevel(item): 'ok'|'low'|'out'
 statsLast30(state, now: number): { made: number; strongMl: number; favorite?: [string, number] }
 sortRecipesForList(state, recipes): {r: Recipe; miss: number}[] // по числу недостающих, затем по имени (ru)
+isValidBarState(x: unknown): x is BarState
+normalizeBarState(x: unknown): BarState | null                   // shop/log по умолчанию [] + миграция «Вино» (см. ниже)
+migrateIngredients(ing: IngredientMap): IngredientMap            // недостающие виды вина, prosecco liq → wine
+parseBarState(json: string): BarState | null
 ```
+
+### domain/wine.ts (раздел «Вино»)
+Раздел склада `Category = 'wine'`. Встроенные виды — ингредиенты `WINE_KINDS`:
+`wine_red`, `wine_white`, `wine_rose`, `wine_orange`, `prosecco` (просекко раньше лежало в 'liq').
+У позиции склада необязательное поле `StockItem.wine?: WineInfo` — характеристики конкретной бутылки
+(винодельня, год, регион, сорт, сладость, оттенок, шкалы 1–5 тело/кислотность/танины, аромат, вкус,
+температура подачи, крепость, «с чем пить», моя оценка и заметки, флаг `srce`). Вид вина задаётся ингредиентом.
+```ts
+WINE_KINDS: IngKey[]; WINE_COLORS; SWEETNESS; WINE_BOTTLE = 750; WINE_GLASS = 150; WINE_SCALES
+isWine(state, ing): boolean                         // ingredient.c === 'wine'
+cleanWineInfo(w: unknown): WineInfo | undefined     // trim, пустое выкидывает, оценки 1–5, год 1800–2100, abv 0–100
+parsePairing(text): string[]                        // «С чем пить»: по строкам или «;»
+wineSubtitle(w?): string                            // «Grašac beli · 2024 · Сербия»
+wineTypeLabel(state, item): string                  // «Белое вино, сухое»
+liquidColor(state, item): string                    // цвет жидкости в бутылке
+```
+`wine.ts` импортирует только `seed.ts` и типы; `logic.ts` и стор импортируют `wine.ts` (циклов нет).
+
+Совместимость: поле `wine` необязательное, старые данные без него валидны; хранится только у позиций,
+чей ингредиент из раздела «Вино», и только в очищенном виде (`cleanWineInfo`). В Firestore оно едет внутри
+документа `bars/{barId}/stock/{id}` — модель документов прежняя, правила менять не нужно.
+
+Миграция в `normalizeBarState` (localStorage, импорт JSON, `replaceAll` из облака), идемпотентна, вход не мутирует:
+- недостающие встроенные виды вина добавляются в `ing`, существующие записи пользователя не перезаписываются;
+- `ing.prosecco` с `c: 'liq'` переносится в `c: 'wine'` (название сохраняется);
+- `stock[].wine` прогоняется через `cleanWineInfo`, пустое/мусорное поле удаляется.
 
 ### store/barStore.ts
 `useBar` — Zustand-стор, состояние = `BarState`, плюс действия:
 ```ts
 applyDeltas(ch: Delta[], txt: string, kind: LogKind): string | null // id записи журнала, null если ничего не изменилось
 undo(logId: string): void
-addStockItem(p: { name: string; ing: IngKey; amt: number; size: number }): string // лог kind 'add', убирает ing из shop
-updateStockItem(id: string, p: { name?: string; ing?: IngKey; amt?: number; size?: number }): string | null
+addStockItem(p: { name: string; ing: IngKey; amt: number; size: number; wine?: WineInfo }): string // лог kind 'add', убирает ing из shop
+updateStockItem(id: string, p: { name?: string; ing?: IngKey; amt?: number; size?: number; wine?: WineInfo | null }): string | null
+  // всегда лог 'ed' «Изменено: имя»; wine: undefined — оставить, null/пустое — удалить;
+  // wine хранится (через cleanWineInfo) только если ингредиент из раздела «Вино», при смене на не-вино удаляется
 deleteStockItem(id: string): void
 addIngredient(i: Ingredient): IngKey                               // ключ 'c_' + uid()
 makeRecipe(recipeId: string, mult: number, pick?: SourcePick): string | null

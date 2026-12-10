@@ -1,0 +1,55 @@
+.card {
+  --wine: light-dark(#7a1f3d, #e7788e);
+  --dot: light-dark(#c9a58f, #8a6b5c);
+  margin-top: 6px;
+  font-size: 15px;
+}
+.top { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.head { min-width: 0; }
+.brand {
+  display: inline-block;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-variant: small-caps;
+  letter-spacing: .04em;
+  font-size: 20px;
+  line-height: 1.1;
+  color: var(--wine);
+  margin-bottom: 6px;
+}
+.producer { margin: 0; font-weight: 800; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.sub { margin: 2px 0 0; color: var(--wine); font-size: 17px; }
+.btl { flex: none; width: 44px; text-align: center; font-size: 11px; color: var(--mut); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.btl svg { width: 30px; height: auto; display: block; margin: 0 auto 2px; }
+.desc { margin: 12px 0 0; white-space: pre-line; line-height: 1.45; }
+
+.term { color: var(--wine); font-weight: 700; }
+.dl { margin: 14px 0 0; display: grid; gap: 6px; }
+.dlRow { display: grid; grid-template-columns: minmax(84px, 36%) minmax(0, 1fr); gap: 0 18px; align-items: baseline; }
+.dlRow dt { text-align: right; position: relative; }
+.dlRow dt::after {
+  content: '';
+  position: absolute;
+  right: -12px;
+  top: .55em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+.dlRow dd { margin: 0; overflow-wrap: anywhere; }
+.compact .dlRow { grid-template-columns: minmax(0, 1fr) auto; }
+.compact .dlRow dd { font-variant-numeric: tabular-nums; }
+
+.scales { margin-top: 12px; display: grid; gap: 4px; justify-items: end; }
+.scaleRow { display: flex; align-items: center; gap: 10px; }
+
+.block { margin-top: 16px; }
+.bh { font: 700 15px/1.3 var(--sans); color: var(--wine); margin: 0; }
+.pair { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.pair li { position: relative; padding-left: 18px; }
+.pair li::before { content: ''; position: absolute; left: 2px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--dot); }
+.plain { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+
+.notes { margin-top: 16px; border: 1.5px solid var(--wine); border-radius: 4px; padding: 6px 12px 12px; }
+.rating { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.noNotes { margin-top: 2px; }

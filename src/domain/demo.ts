@@ -1,5 +1,6 @@
 import { uid } from '../lib/id';
 import { DEFAULT_INGREDIENTS, DEMO_RECIPES, DEMO_STOCK } from './seed';
+import { cleanWineInfo } from './wine';
 import type { BarState, IngredientMap, Recipe, StockItem } from './types';
 
 /** Встроенный справочник ингредиентов. */
@@ -22,7 +23,10 @@ export function createDemoRecipes(): Recipe[] {
 
 /** Полное демо-состояние (как demo() в первой версии). */
 export function createDemoState(): BarState {
-  const stock: StockItem[] = DEMO_STOCK.map(([name, ing, amt, size]) => ({ id: uid(), name, ing, amt, size }));
+  const stock: StockItem[] = DEMO_STOCK.map(([name, ing, amt, size, wine]) => {
+    const w = cleanWineInfo(wine); // свежая копия, без общих ссылок на справочник
+    return w ? { id: uid(), name, ing, amt, size, wine: w } : { id: uid(), name, ing, amt, size };
+  });
   return { v: 1, ing: createDefaultIngredients(), stock, rec: createDemoRecipes(), shop: [], log: [] };
 }
 

@@ -13,7 +13,11 @@ export function StockPage() {
   const q = useView((v) => v.stockQuery);
   const setView = useView((v) => v.set);
   const qq = q.trim().toLowerCase();
-  const items = st.stock.filter((s) => !qq || `${s.name} ${ingredientOf(st, s.ing).n}`.toLowerCase().includes(qq));
+  const hay = (s: StockItem) => {
+    const w = s.wine;
+    return [s.name, ingredientOf(st, s.ing).n, w?.producer, w?.grape, w?.country, w?.region, w?.year].filter(Boolean).join(' ').toLowerCase();
+  };
+  const items = st.stock.filter((s) => !qq || hay(s).includes(qq));
   const catOf = (s: StockItem): Category => {
     const c = ingredientOf(st, s.ing).c;
     return c in CATEGORIES ? c : 'fresh';

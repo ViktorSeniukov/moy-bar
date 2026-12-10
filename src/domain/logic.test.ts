@@ -4,7 +4,9 @@ import {
   applyDeltas, buyRecommendations, have, ingredientOf, isValidBarState, lowStock, missing, normalizeBarState,
   parseBarState, recipeDeductions, revertDeltas, sortRecipesForList, statsLast30, stockLevel, drinkLogText,
 } from './logic';
+import { DEFAULT_INGREDIENTS } from './seed';
 import type { BarState, Recipe, StockItem } from './types';
+import { WINE_KINDS } from './wine';
 
 const item = (id: string, ing: string, amt: number, size = 700): StockItem => ({ id, name: id, ing, amt, size });
 
@@ -147,7 +149,8 @@ describe('statsLast30', () => {
 describe('import validation', () => {
   it('accepts v1 objects and fills shop/log', () => {
     const n = normalizeBarState({ stock: [], rec: [], ing: {} });
-    expect(n).toEqual({ v: 1, stock: [], rec: [], ing: {}, shop: [], log: [] });
+    expect(n).toMatchObject({ v: 1, stock: [], rec: [], shop: [], log: [] });
+    expect(Object.keys(n!.ing).sort()).toEqual([...WINE_KINDS].sort());
   });
   it('rejects bad data', () => {
     expect(isValidBarState(null)).toBe(false);
@@ -172,5 +175,98 @@ describe('demo / wipe / texts', () => {
     const g = s.stock.find((x) => x.ing === 'gin')!;
     expect(drinkLogText(s, g, 50)).toBe('Выпил 50 мл: Bombay Sapphire');
     expect(drinkLogText(s, g, 9999)).toBe('Выпил 450 мл: Bombay Sapphire');
+  });
+});
+
+describe('normalizeBarState: миграция «Вино»', () => {
+  /** Старый v1-экспорт: без вин, просекко в ликёрах. */
+  const oldV1 = () => ({
+    v: 1,
+    ing: {
+      gin: { n: 'Джин', u: 'мл', c: 'strong' },
+      prosecco: { n: 'Моё просекко', u: 'мл', c: 'liq' },
+      wine_red: { n: 'Красное (моё)', u: 'мл', c: 'mix' },
+    },
+    stock: [{ id: 'a', name: 'Bombay', ing: 'gin', amt: 100, size: 700 }],
+    rec: [],
+    shop: ['gin'],
+    log: [],
+  });
+
+  it('adds missing built-in wines without overwriting user entries', () => {
+    const n = normalizeBarState(oldV1())!;
+    for (const k of WINE_KINDS) expect(n.ing[k]).toBeDefined();
+    const [wn, wu, wc] = DEFAULT_INGREDIENTS.wine_white;
+    expect(n.ing.wine_white).toEqual({ n: wn, u: wu, c: wc });
+    expect(n.ing.wine_red).toEqual({ n: 'Красное (моё)', u: 'мл', c: 'mix' });
+    expect(n.ing.gin).toEqual({ n: 'Джин', u: 'мл', c: 'strong' });
+    expect(n.stock).toEqual(oldV1().stock);
+    expect(n.shop).toEqual(['gin']);
+  });
+
+  it('moves prosecco from liq to wine keeping its name', () => {
+    expect(normalizeBarState(oldV1())!.ing.prosecco).toEqual({ n: 'Моё просекко', u: 'мл', c: 'wine' });
+  });
+
+  it('does not touch prosecco in other user categories', () => {
+    const x = oldV1();
+    x.ing.prosecco.c = 'mix';
+    expect(normalizeBarState(x)!.ing.prosecco.c).toBe('mix');
+  });
+
+  it('is idempotent and does not mutate input', () => {
+    const x = {
+      ...oldV1(),
+      stock: [{ id: 'w', name: 'Вино', ing: 'wine_red', amt: 750, size: 750, wine: { year: '2020', grape: '  Мерло ', body: 9 } }],
+    };
+    const snap = JSON.parse(JSON.stringify(x));
+    const once = normalizeBarState(x)!;
+    expect(x).toEqual(snap);
+    const twice = normalizeBarState(once)!;
+    expect(twice).toEqual(once);
+    expect(normalizeBarState(JSON.parse(JSON.stringify(once)))).toEqual(once);
+  });
+
+  it('cleans garbage wine fields and drops empty ones', () => {
+    const x = {
+      ...oldV1(),
+      stock: [
+        { id: 'a', name: 'A', ing: 'wine_red', amt: 1, size: 750, wine: { year: '2020', grape: '  Мерло ', body: 9, acid: 2.6, srce: 'yes', pair: ['', ' Сыр '] } },
+        { id: 'b', name: 'B', ing: 'wine_red', amt: 1, size: 750, wine: 'мусор' },
+        { id: 'c', name: 'C', ing: 'wine_red', amt: 1, size: 750, wine: { grape: '   ' } },
+      ],
+    };
+    const n = normalizeBarState(x)!;
+    expect(n.stock[0].wine).toEqual({ year: 2020, grape: 'Мерло', acid: 3, pair: ['Сыр'] });
+    expect('wine' in n.stock[1]).toBe(false);
+    expect('wine' in n.stock[2]).toBe(false);
+  });
+
+  it('demo state survives normalize unchanged', () => {
+    const d = createDemoState();
+    expect(normalizeBarState(JSON.parse(JSON.stringify(d)))).toEqual(d);
+  });
+});
+
+describe('demo: вино', () => {
+  it('has wines with info and a sangria recipe', () => {
+    const d = createDemoState();
+    const g = d.stock.find((x) => x.name === 'Tanasković Grašac')!;
+    expect(g).toMatchObject({ ing: 'wine_white', amt: 750, size: 750 });
+    expect(g.wine).toMatchObject({ producer: 'Tanasković', year: 2024, grape: 'Grašac beli', srce: true, body: 3 });
+    expect(g.wine!.pair).toHaveLength(5);
+    expect(d.stock.find((x) => x.name === 'Rioja Crianza')!.wine).toMatchObject({ tannin: 4, abv: 13.5 });
+    expect(d.stock.filter((x) => x.ing !== 'wine_red' && x.ing !== 'wine_white').every((x) => !('wine' in x))).toBe(true);
+    expect(d.ing.prosecco.c).toBe('wine');
+    const sangria = d.rec.find((r) => r.name === 'Сангрия')!;
+    expect(sangria.items.map((i) => i.i)).toEqual(['wine_red', 'triple', 'orange', 'soda']);
+    expect(missing(d, sangria)).toEqual([]);
+    expect(d.rec.find((r) => r.name === 'Апероль шприц')!.items.some((i) => i.i === 'prosecco')).toBe(true);
+  });
+  it('demo wine objects are not shared between states', () => {
+    const a = createDemoState().stock.find((x) => x.wine?.pair)!;
+    const b = createDemoState().stock.find((x) => x.wine?.pair)!;
+    expect(a.wine).not.toBe(b.wine);
+    expect(a.wine!.pair).not.toBe(b.wine!.pair);
   });
 });

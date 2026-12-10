@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { createDemoState, createWipedState } from '../domain/demo';
 import * as L from '../domain/logic';
-import type { BarState, Delta, Ingredient, IngKey, LogEntry, LogKind, Recipe } from '../domain/types';
+import type { BarState, Delta, Ingredient, IngKey, LogEntry, LogKind, Recipe, StockItem, WineInfo } from '../domain/types';
+import { cleanWineInfo, isWine } from '../domain/wine';
 import { r3 } from '../lib/format';
 import { uid } from '../lib/id';
 import { lsGet, lsSet } from '../lib/storage';
@@ -14,10 +15,21 @@ export interface BarActions {
   applyDeltas(ch: Delta[], txt: string, kind: LogKind): string | null;
   /** Отменяет запись журнала (повторная отмена — ничего не делает). */
   undo(logId: string): void;
-  /** «Купил новое»: позиция с amt 0, затем +amt (лог 'add', отменяемо), ing убирается из списка покупок. Возвращает id записи журнала. */
-  addStockItem(p: { name: string; ing: IngKey; amt: number; size: number }): string;
-  /** «Изменить»: имя/ингредиент/объём; изменение остатка — запись 'ed'. Возвращает id записи или null, если остаток не изменился. */
-  updateStockItem(id: string, p: { name?: string; ing?: IngKey; amt?: number; size?: number }): string | null;
+  /**
+   * «Купил новое»: позиция с amt 0, затем +amt (лог 'add', отменяемо), ing убирается из списка покупок. Возвращает id записи журнала.
+   * `wine` — характеристики вина: сохраняются через cleanWineInfo и только если ингредиент из раздела «Вино».
+   */
+  addStockItem(p: { name: string; ing: IngKey; amt: number; size: number; wine?: WineInfo }): string;
+  /**
+   * «Изменить»: имя/ингредиент/объём/характеристики вина; всегда пишет запись 'ed' «Изменено: имя».
+   * Возвращает id записи или null, если остаток не изменился.
+   * `wine`: undefined — оставить как есть, null или пустое — удалить; хранится только у вина
+   * (при смене ингредиента на не-вино поле удаляется).
+   */
+  updateStockItem(
+    id: string,
+    p: { name?: string; ing?: IngKey; amt?: number; size?: number; wine?: WineInfo | null },
+  ): string | null;
   /** Удаляет позицию, запись «Удалено: X». */
   deleteStockItem(id: string): void;
   /** Новый пользовательский ингредиент, ключ 'c_' + uid(). */
@@ -95,11 +107,13 @@ export const useBar = create<BarStore>()((set, get) => {
       });
     },
 
-    addStockItem({ name, ing, amt, size }) {
+    addStockItem({ name, ing, amt, size, wine }) {
       const s = get();
       const ml = L.ingredientOf(s, ing).u === 'мл';
       const nm = name.trim() || L.ingredientOf(s, ing).n;
-      const item = { id: uid(), name: nm, ing, amt: 0, size: ml ? Math.max(size || 0, amt) : 0 };
+      const item: StockItem = { id: uid(), name: nm, ing, amt: 0, size: ml ? Math.max(size || 0, amt) : 0 };
+      const w = isWine(s, ing) ? cleanWineInfo(wine) : undefined;
+      if (w) item.wine = w;
       const base: BarState = { ...s, stock: [...s.stock, item] };
       const { stock, applied } = L.applyDeltas(base.stock, [{ id: item.id, d: amt }]);
       const e = entry('add', `Купил: ${nm}`, applied);
@@ -114,7 +128,11 @@ export const useBar = create<BarStore>()((set, get) => {
       const ing = p.ing ?? cur.ing;
       const name = p.name?.trim() || cur.name;
       const size = L.ingredientOf(s, ing).u === 'мл' ? Math.max(0, p.size ?? cur.size) : 0;
-      const stock = s.stock.map((x) => (x.id === id ? { ...x, name, ing, size } : x));
+      const w = !isWine(s, ing) ? undefined : p.wine === undefined ? cleanWineInfo(cur.wine) : cleanWineInfo(p.wine);
+      const next: StockItem = { ...cur, name, ing, size };
+      if (w) next.wine = w;
+      else delete next.wine;
+      const stock = s.stock.map((x) => (x.id === id ? next : x));
       const d = p.amt === undefined ? 0 : r3(Math.max(0, p.amt) - cur.amt);
       const { patch, id: logId } = apply({ ...s, stock }, d ? [{ id, d }] : [], `Изменено: ${name}`, 'ed');
       set(patch);

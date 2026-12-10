@@ -1,20 +1,24 @@
-import type { Category, Ingredient, IngKey, RecipeKind } from './types';
+import type { Category, Ingredient, IngKey, RecipeKind, WineInfo } from './types';
 
 /** Порядок и подписи разделов склада. */
-export const CATEGORIES: Record<Category, string> = {strong:'Крепкое',liq:'Ликёры, вермуты, аперитивы',bit:'Биттеры',mix:'Миксеры и соки',fresh:'Фрукты, сиропы и прочее'};
+export const CATEGORIES: Record<Category, string> = {strong:'Крепкое',wine:'Вино',liq:'Ликёры, вермуты, аперитивы',bit:'Биттеры',mix:'Миксеры и соки',fresh:'Фрукты, сиропы и прочее'};
 
 /** Цвет жидкости в бутылке по разделу. */
-export const CATEGORY_COLORS: Record<Category, string> = {strong:'#c9892a',liq:'#b5452f',bit:'#6b3a20',mix:'#7db3c6',fresh:'#9bbf5a'};
+export const CATEGORY_COLORS: Record<Category, string> = {strong:'#c9892a',wine:'#7a1f3d',liq:'#b5452f',bit:'#6b3a20',mix:'#7db3c6',fresh:'#9bbf5a'};
 
 type IngTuple = [string, Ingredient['u'], Category];
 export const DEFAULT_INGREDIENTS: Record<IngKey, IngTuple> = {gin:['Джин','мл','strong'],vodka:['Водка','мл','strong'],rum_w:['Белый ром','мл','strong'],rum_d:['Тёмный ром','мл','strong'],tequila:['Текила','мл','strong'],whisky:['Бурбон / виски','мл','strong'],
-campari:['Кампари','мл','liq'],aperol:['Апероль','мл','liq'],verm_r:['Красный вермут','мл','liq'],verm_d:['Сухой вермут','мл','liq'],triple:['Трипл-сек','мл','liq'],coffee:['Кофейный ликёр','мл','liq'],baileys:['Сливочный ликёр','мл','liq'],jager:['Егермейстер','мл','liq'],prosecco:['Просекко','мл','liq'],
+wine_red:['Красное вино','мл','wine'],wine_white:['Белое вино','мл','wine'],wine_rose:['Розовое вино','мл','wine'],wine_orange:['Оранжевое вино','мл','wine'],prosecco:['Просекко','мл','wine'],
+campari:['Кампари','мл','liq'],aperol:['Апероль','мл','liq'],verm_r:['Красный вермут','мл','liq'],verm_d:['Сухой вермут','мл','liq'],triple:['Трипл-сек','мл','liq'],coffee:['Кофейный ликёр','мл','liq'],baileys:['Сливочный ликёр','мл','liq'],jager:['Егермейстер','мл','liq'],
 angostura:['Ангостура','мл','bit'],
 tonic:['Тоник','мл','mix'],soda:['Содовая','мл','mix'],cola:['Кола','мл','mix'],ginger:['Имбирное пиво','мл','mix'],cranberry:['Клюквенный сок','мл','mix'],tomato:['Томатный сок','мл','mix'],energy:['Энергетик','мл','mix'],grapefruit:['Грейпфрутовая содовая','мл','mix'],
 syrup:['Сахарный сироп','мл','fresh'],cream:['Сливки','мл','fresh'],lime:['Лайм','шт','fresh'],lemon:['Лимон','шт','fresh'],orange:['Апельсин','шт','fresh'],mint:['Мята (веточки)','шт','fresh'],espresso:['Эспрессо (порции)','шт','fresh']};
 
-/** [название, ингредиент, остаток, объём бутылки (0 — штучное)] */
-export const DEMO_STOCK: [string, IngKey, number, number][] = [['Bombay Sapphire','gin',450,700],['Absolut','vodka',620,1000],['Bacardi Carta Blanca','rum_w',300,700],['Jim Beam','whisky',480,700],['Campari','campari',400,700],['Martini Rosso','verm_r',700,1000],['Aperol','aperol',0,700],['Cointreau','triple',250,700],['Kahlúa','coffee',350,700],['Baileys','baileys',120,700],['Jägermeister','jager',300,700],['Angostura','angostura',150,200],['Schweppes тоник','tonic',1000,1000],['Содовая','soda',500,1000],['Coca-Cola','cola',1500,2000],['Клюквенный морс','cranberry',800,1000],['Сахарный сироп (домашний)','syrup',200,500],['Лаймы','lime',3,0],['Лимоны','lemon',2,0],['Апельсины','orange',1,0],['Капсулы эспрессо','espresso',10,0]];
+/** [название, ингредиент, остаток, объём бутылки (0 — штучное), характеристики вина?] */
+export type DemoStockTuple = [string, IngKey, number, number] | [string, IngKey, number, number, WineInfo];
+export const DEMO_STOCK: DemoStockTuple[] = [['Bombay Sapphire','gin',450,700],['Absolut','vodka',620,1000],['Bacardi Carta Blanca','rum_w',300,700],['Jim Beam','whisky',480,700],['Campari','campari',400,700],['Martini Rosso','verm_r',700,1000],['Aperol','aperol',0,700],['Cointreau','triple',250,700],['Kahlúa','coffee',350,700],['Baileys','baileys',120,700],['Jägermeister','jager',300,700],['Angostura','angostura',150,200],['Schweppes тоник','tonic',1000,1000],['Содовая','soda',500,1000],['Coca-Cola','cola',1500,2000],['Клюквенный морс','cranberry',800,1000],['Сахарный сироп (домашний)','syrup',200,500],['Лаймы','lime',3,0],['Лимоны','lemon',2,0],['Апельсины','orange',1,0],['Капсулы эспрессо','espresso',10,0],
+['Tanasković Grašac','wine_white',750,750,{producer:'Tanasković',year:2024,country:'Сербия',region:'Fruška Gora, Srem / Južnobački okrug',grape:'Grašac beli',sweet:'dry',shade:'светло-соломенный с тонким зеленоватым переливом',clarity:'кристально чистое',body:3,acid:3,aroma:'Полевые цветы и травы, яблоко, груша, цедра лимона',taste:'Сбалансированное среднетелое вино с длительным послевкусием',temp:'10–12 °C',abv:12,pair:['Лёгкие салаты и брускетты','Курица или индейка','Рыбная чорба, дорада','Телятина в лёгком соусе','Ризотто'],desc:'Семейная винодельня у Крушедольского монастыря на Фрушка-Горе (основана в 2019, лозы с 2010). Grašac — ключевой белый сорт Сербии: ручной сбор, выдержка в стали при 12–15 °C. Лёгкое вино с хорошей кислотностью и минеральностью. Серебряная медаль фестиваля Grašac 2025.',srce:true}],
+['Rioja Crianza','wine_red',400,750,{year:2020,country:'Испания',region:'Риоха',grape:'Темпранильо',sweet:'dry',body:4,acid:3,tannin:4,abv:13.5}]];
 
 type SeedItem = [IngKey, number] | [IngKey, number, 1];
 /** [название, тип, ингредиенты, как готовить] */
@@ -43,4 +47,5 @@ export const DEMO_RECIPES: [string, RecipeKind, SeedItem[], string][] = [
 ['Б-52','Шот',[['coffee',20],['baileys',20],['triple',20]],'Слоями по ложке: кофейный, сливочный, трипл-сек.'],
 ['Беби Гиннесс','Шот',[['coffee',30],['baileys',10]],'Кофейный ликёр, сверху по ложке сливочный.'],
 ['Лимонная капля','Шот',[['vodka',30],['lemon',.25],['syrup',5]],'Встряхнуть со льдом, процедить в стопку.'],
-['Ягербомб','Шот',[['jager',40],['energy',100]],'Стопку егермейстера опустить в стакан с энергетиком.']];
+['Ягербомб','Шот',[['jager',40],['energy',100]],'Стопку егермейстера опустить в стакан с энергетиком.'],
+['Сангрия','Лонг',[['wine_red',150],['triple',20],['orange',.5],['soda',50]],'Кувшин со льдом: вино, ликёр, нарезанный апельсин, долить содовой.']];

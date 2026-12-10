@@ -1,5 +1,7 @@
 import { fmt, r3 } from '../lib/format';
-import type { BarState, Delta, Ingredient, IngKey, Recipe, StockItem } from './types';
+import { DEFAULT_INGREDIENTS } from './seed';
+import type { BarState, Delta, Ingredient, IngredientMap, IngKey, Recipe, StockItem } from './types';
+import { WINE_KINDS, cleanWineInfo } from './wine';
 
 const EPS = 1e-9;
 const DAY = 864e5;
@@ -188,13 +190,46 @@ export function isValidBarState(x: unknown): x is BarState {
   return isObj(x) && Array.isArray(x.stock) && Array.isArray(x.rec) && isObj(x.ing);
 }
 
-/** Приводит импортированные/загруженные данные к BarState (shop/log по умолчанию []), null если формат не тот. */
+/**
+ * Миграция справочника под раздел «Вино» (идемпотентна, вход не меняет):
+ * недостающие встроенные виды вина добавляются, пользовательские записи не перезаписываются;
+ * `prosecco` из старого раздела 'liq' переезжает в 'wine' (название сохраняется).
+ */
+export function migrateIngredients(ing: IngredientMap): IngredientMap {
+  const next: IngredientMap = { ...ing };
+  for (const k of WINE_KINDS) {
+    const cur = next[k];
+    if (!cur) {
+      const [n, u, c] = DEFAULT_INGREDIENTS[k];
+      next[k] = { n, u, c };
+    } else if (k === 'prosecco' && isObj(cur) && cur.c === 'liq') {
+      next[k] = { ...cur, c: 'wine' };
+    }
+  }
+  return next;
+}
+
+/** Позиция склада: поле `wine` приводится через cleanWineInfo, пустое — удаляется. */
+function migrateStockItem(s: StockItem): StockItem {
+  if (!isObj(s) || !('wine' in s)) return s;
+  const { wine, ...rest } = s;
+  const w = cleanWineInfo(wine);
+  return w ? { ...rest, wine: w } : rest;
+}
+
+/**
+ * Приводит импортированные/загруженные данные к BarState (shop/log по умолчанию []), null если формат не тот.
+ * Используется при чтении localStorage, импорте JSON и данных из облака; заодно мигрирует данные
+ * под раздел «Вино» (см. migrateIngredients, cleanWineInfo). Идемпотентна, вход не мутирует.
+ */
 export function normalizeBarState(x: unknown): BarState | null {
   if (!isValidBarState(x)) return null;
   const raw = x as unknown as Record<string, unknown>;
   return {
     ...x,
     v: 1,
+    ing: migrateIngredients(x.ing),
+    stock: x.stock.map(migrateStockItem),
     shop: Array.isArray(raw.shop) ? (raw.shop as IngKey[]) : [],
     log: Array.isArray(raw.log) ? (raw.log as BarState['log']) : [],
   };

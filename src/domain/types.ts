@@ -1,5 +1,5 @@
 /** Раздел склада, в котором показывается ингредиент. */
-export type Category = 'strong' | 'liq' | 'bit' | 'mix' | 'fresh';
+export type Category = 'strong' | 'wine' | 'liq' | 'bit' | 'mix' | 'fresh';
 
 export type Unit = 'мл' | 'шт' | 'г';
 
@@ -21,6 +21,42 @@ export interface StockItem {
   ing: IngKey;
   amt: number; // сколько есть сейчас, в единицах ингредиента
   size: number; // объём полной бутылки в мл; 0 — без шкалы (штучное)
+  /** Характеристики вина (только у позиций из раздела «Вино»). Необязательное — старые данные без него валидны. */
+  wine?: WineInfo;
+}
+
+/** Сладость вина. */
+export type WineSweetness = 'dry' | 'semidry' | 'semisweet' | 'sweet';
+
+/** Оценка 1–5 (сердечки на карточке). */
+export type Score = 1 | 2 | 3 | 4 | 5;
+
+/**
+ * Характеристики конкретной бутылки вина — как на карточке SrceVino.
+ * Все поля необязательные; пустые строки и пустые массивы не храним.
+ * Вид вина (красное/белое/…) задаётся ингредиентом позиции, здесь — только детали.
+ */
+export interface WineInfo {
+  desc?: string; // описание (винодельня, сорт — текст сверху карточки)
+  producer?: string; // винодельня, напр. Tanasković
+  year?: number; // год урожая
+  country?: string;
+  region?: string; // напр. Fruška Gora, Srem
+  grape?: string; // сорт, напр. Grašac beli
+  sweet?: WineSweetness;
+  shade?: string; // оттенок: «светло-соломенный с зеленоватым переливом»
+  clarity?: string; // прозрачность
+  body?: Score; // тело
+  acid?: Score; // кислотность
+  tannin?: Score; // танины
+  aroma?: string;
+  taste?: string;
+  temp?: string; // температура подачи, свободный текст: «10–12 °C»
+  abv?: number; // крепость, % vol
+  pair?: string[]; // рекомендации по сочетанию
+  rating?: Score; // моя оценка
+  notes?: string; // мои заметки
+  srce?: true; // привёз SrceVino
 }
 
 export type RecipeKind = 'Коктейль' | 'Лонг' | 'Шот' | 'Другое';

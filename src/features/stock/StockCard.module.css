@@ -6,3 +6,28 @@
 .amt { display: block; font-size: 14px; font-weight: 600; margin: 4px 0 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .low .amt { color: var(--warn); }
 .out .amt { color: var(--bad); }
+.nameBtn {
+  all: unset;
+  cursor: pointer;
+  border-radius: 4px;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+.nameBtn:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+@media (hover: hover) { .nameBtn:hover { text-decoration-color: currentColor; } }
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid light-dark(#7a1f3d, #e7788e);
+  color: light-dark(#7a1f3d, #e7788e);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+.rating { margin-top: 2px; }
+.rating svg { width: 14px; height: 14px; }

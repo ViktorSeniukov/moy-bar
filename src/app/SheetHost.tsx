@@ -14,6 +14,7 @@ export function SheetHost() {
     case 'buy': return <StockSheets.BuySheet key={k} {...p} id={sheet.id} />;
     case 'new': return <StockSheets.NewItemSheet key={k} {...p} pre={sheet.pre} />;
     case 'edit': return <StockSheets.EditSheet key={k} {...p} id={sheet.id} />;
+    case 'wine': return <StockSheets.WineSheet key={k} {...p} id={sheet.id} />;
     case 'make': return <CocktailSheets.MakeSheet key={k} {...p} id={sheet.id} />;
     case 'recipe': return <CocktailSheets.RecipeSheet key={k} {...p} id={sheet.id} />;
     case 'export': return <DataSheets.ExportSheet key={k} {...p} />;
