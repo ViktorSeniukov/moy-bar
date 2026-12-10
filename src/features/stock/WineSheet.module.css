@@ -25,23 +25,13 @@
 .term { color: var(--wine); font-weight: 700; }
 .dl { margin: 14px 0 0; display: grid; gap: 6px; }
 .dlRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; align-items: baseline; }
-.dlRow dt { text-align: left; position: relative; }
-.dlRow dt::after {
-  content: '';
-  position: absolute;
-  right: -12px;
-  top: .55em;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--dot);
-}
+.dlRow dt { text-align: left; }
 .dlRow dd { margin: 0; overflow-wrap: anywhere; }
 .compact .dlRow { grid-template-columns: minmax(0, 1fr) auto; }
 .compact .dlRow dd { font-variant-numeric: tabular-nums; }
 
-.scales { margin-top: 12px; display: grid; gap: 4px; justify-items: end; }
-.scaleRow { display: flex; align-items: center; gap: 10px; }
+.scales { margin-top: 12px; display: grid; gap: 6px; }
+.scaleRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; align-items: center; }
 
 .block { margin-top: 16px; }
 .bh { font: 700 15px/1.3 var(--sans); color: var(--wine); margin: 0; }
