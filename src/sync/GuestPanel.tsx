@@ -27,7 +27,7 @@ export function GuestPanel() {
         <input
           className={s.input}
           aria-label="Ваше имя"
-          placeholder={c.me.name || 'Как вас называть'}
+          placeholder="Как вас называть"
           maxLength={GUEST_NAME_MAX}
           value={value}
           onChange={(e) => setNm(e.target.value)}
@@ -36,7 +36,6 @@ export function GuestPanel() {
           Сохранить имя
         </Button>
       </form>
-      {c.me.name && <p className={s.note}>Владелец назвал вас «{c.me.name}».</p>}
       {c.status === 'error' && (
         <p className={s.warn} role="alert">
           {c.err || 'Нет связи с облаком'}

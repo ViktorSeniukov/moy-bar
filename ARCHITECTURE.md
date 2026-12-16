@@ -32,7 +32,7 @@ src/
     cloud.ts       движок: вход, выбор/создание бара, подписки, diff-запись
     useCloud.ts    React-хук состояния облака
     SyncCard.tsx   блок «Синхронизация» в журнале
-    SyncBadge.tsx  плашка статуса в шапке
+    SyncBadge.tsx  статус облака справа от названия: при синхронизации только зелёная точка, иначе точка и текст
     pwa.ts         service worker: регистрация, проверка обновлений, usePwa, версия сборки
   ui/              общие компоненты: Button, Chip, Sheet, Toast, Bottle, Field…
   features/

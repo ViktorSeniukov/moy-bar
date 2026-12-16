@@ -60,8 +60,23 @@ describe('гость и «Нет доступа»', () => {
     window.location.hash = '#zhurnal';
     render(<App />);
     expect(screen.getByText('Вы в гостях')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Ваше имя' })).toHaveAttribute('placeholder', 'Аня');
+    expect(screen.getByRole('textbox', { name: 'Ваше имя' })).toHaveAttribute('placeholder', 'Как вас называть');
+    expect(screen.queryByText(/Аня/)).toBeNull();
     expect(screen.queryByText('За 30 дней')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Экспорт' })).toBeNull();
+  });
+
+  it('шапка: без подзаголовка; при синхронизации — только точка, иначе точка и текст', () => {
+    useBar.getState().replaceAll(createDemoState());
+    window.location.hash = '#sklad';
+    useCloud.setState({ status: 'ready', role: 'owner', isOwner: true, email: 'o@x.com' });
+    const { unmount } = render(<App />);
+    expect(screen.queryByText(/Что на полке/)).toBeNull();
+    const ok = screen.getByRole('link', { name: 'Синхронизировано' });
+    expect(ok.textContent).toBe('');
+    unmount();
+    useCloud.setState({ status: 'error' });
+    render(<App />);
+    expect(screen.getByRole('link', { name: 'Нет связи с облаком' })).toHaveTextContent('Нет связи с облаком');
   });
 });
