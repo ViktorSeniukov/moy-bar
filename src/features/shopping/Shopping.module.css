@@ -6,3 +6,4 @@
 .big { font-family: var(--serif); font-size: 34px; color: var(--brass); line-height: 1; text-align: center; }
 .big small { display: block; font: 600 12px var(--sans); color: var(--mut); }
 .head { justify-content: space-between; }
+.list { margin-bottom: 18px; }
