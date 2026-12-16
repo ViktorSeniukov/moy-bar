@@ -1,6 +1,7 @@
 import { fmt, r3 } from '../lib/format';
 import { DEFAULT_INGREDIENTS } from './seed';
 import type { BarState, Delta, Ingredient, IngredientMap, IngKey, Recipe, StockItem } from './types';
+import { cleanFridgeFields } from './fridge';
 import { WINE_KINDS, cleanWineInfo } from './wine';
 
 const EPS = 1e-9;
@@ -209,10 +210,12 @@ export function migrateIngredients(ing: IngredientMap): IngredientMap {
   return next;
 }
 
-/** Позиция склада: поле `wine` приводится через cleanWineInfo, пустое — удаляется. */
+/** Позиция склада: поле `wine` приводится через cleanWineInfo, пустое — удаляется; поля холодильника — через cleanFridgeFields. */
 function migrateStockItem(s: StockItem): StockItem {
-  if (!isObj(s) || !('wine' in s)) return s;
-  const { wine, ...rest } = s;
+  if (!isObj(s)) return s;
+  const f = cleanFridgeFields(s);
+  if (!('wine' in f)) return f;
+  const { wine, ...rest } = f;
   const w = cleanWineInfo(wine);
   return w ? { ...rest, wine: w } : rest;
 }

@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { createDemoState, createWipedState } from '../domain/demo';
+import * as F from '../domain/fridge';
 import * as L from '../domain/logic';
-import type { BarState, Delta, Ingredient, IngKey, LogEntry, LogKind, Recipe, StockItem, WineInfo } from '../domain/types';
+import type { BarState, Delta, FridgePrev, Ingredient, IngKey, LogEntry, LogKind, Recipe, StockItem, WineInfo } from '../domain/types';
 import { cleanWineInfo, isWine } from '../domain/wine';
 import { r3 } from '../lib/format';
 import { uid } from '../lib/id';
@@ -11,8 +12,16 @@ import { lsGet, lsSet } from '../lib/storage';
 export const STORAGE_KEY = 'homebar.v1';
 
 export interface BarActions {
-  /** Применяет изменения и всегда пишет запись в журнал. Возвращает id записи для «Отменить» или null, если остатки не изменились. */
-  applyDeltas(ch: Delta[], txt: string, kind: LogKind): string | null;
+  /**
+   * Применяет изменения и всегда пишет запись в журнал. Возвращает id записи для «Отменить» или null, если ничего не изменилось.
+   * `fx` — заодно изменить поля холодильника (например, отметить «вскрыта» при списании); отменяется той же записью.
+   */
+  applyDeltas(ch: Delta[], txt: string, kind: LogKind, fx?: F.FridgePatch[]): string | null;
+  /**
+   * Холодильник: убрать/достать (`fridge`), вскрыта (`opened`), свой срок (`keep`, дней); null — снять, undefined — не трогать.
+   * Запись 'ed' в журнале, отменяется. Возвращает id записи или null, если ничего не изменилось (тогда без записи).
+   */
+  setFridge(id: string, p: Omit<F.FridgePatch, 'id'>): string | null;
   /** Отменяет запись журнала (повторная отмена — ничего не делает). */
   undo(logId: string): void;
   /**
@@ -72,8 +81,10 @@ export function saveBarState(s: BarState): void {
   lsSet(STORAGE_KEY, JSON.stringify(pickState(s)));
 }
 
-function entry(k: LogKind, txt: string, ch: Delta[]): LogEntry {
-  return { id: uid(), t: Date.now(), k, txt, ch };
+function entry(k: LogKind, txt: string, ch: Delta[], fp?: FridgePrev[]): LogEntry {
+  const e: LogEntry = { id: uid(), t: Date.now(), k, txt, ch };
+  if (fp?.length) e.fp = fp;
+  return e;
 }
 
 function pushLog(log: LogEntry[], e: LogEntry): LogEntry[] {
@@ -82,19 +93,37 @@ function pushLog(log: LogEntry[], e: LogEntry): LogEntry[] {
 
 export const useBar = create<BarStore>()((set, get) => {
   /** Общая часть apply(): изменения + запись журнала. */
-  const apply = (base: BarState, ch: Delta[], txt: string, kind: LogKind): { patch: Partial<BarState>; id: string | null } => {
-    const { stock, applied } = L.applyDeltas(base.stock, ch);
-    const e = entry(kind, txt, applied);
-    return { patch: { stock, log: pushLog(base.log, e) }, id: applied.length ? e.id : null };
+  const apply = (
+    base: BarState,
+    ch: Delta[],
+    txt: string,
+    kind: LogKind,
+    fx: F.FridgePatch[] = [],
+  ): { patch: Partial<BarState>; id: string | null } => {
+    const { stock: s1, applied } = L.applyDeltas(base.stock, ch);
+    const { stock, prev } = F.applyFridge(s1, fx);
+    const e = entry(kind, txt, applied, prev);
+    return { patch: { stock, log: pushLog(base.log, e) }, id: applied.length || prev.length ? e.id : null };
   };
 
   return {
     ...loadBarState(),
 
-    applyDeltas(ch, txt, kind) {
-      const { patch, id } = apply(get(), ch, txt, kind);
+    applyDeltas(ch, txt, kind, fx) {
+      const { patch, id } = apply(get(), ch, txt, kind, fx);
       set(patch);
       return id;
+    },
+
+    setFridge(id, p) {
+      const s = get();
+      const cur = s.stock.find((x) => x.id === id);
+      if (!cur) return null;
+      const { stock, prev } = F.applyFridge(s.stock, [{ ...p, id }]);
+      if (!prev.length) return null;
+      const e = entry('ed', F.fridgeLogText(cur, p), [], prev);
+      set({ stock, log: pushLog(s.log, e) });
+      return e.id;
     },
 
     undo(logId) {
@@ -102,7 +131,7 @@ export const useBar = create<BarStore>()((set, get) => {
       const e = s.log.find((x) => x.id === logId);
       if (!e || e.u) return;
       set({
-        stock: L.revertDeltas(s.stock, e.ch),
+        stock: F.revertFridge(L.revertDeltas(s.stock, e.ch), e.fp),
         log: s.log.map((x) => (x.id === logId ? { ...x, u: 1 as const } : x)),
       });
     },

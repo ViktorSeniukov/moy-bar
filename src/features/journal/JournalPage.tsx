@@ -29,7 +29,7 @@ export function JournalPage() {
       </span>
       {e.u ? (
         <Muted small>отменено</Muted>
-      ) : e.ch.length ? (
+      ) : e.ch.length || e.fp?.length ? (
         <Button size="sm" variant="ghost" onClick={() => undoLog(e.id)}>Отменить</Button>
       ) : null}
     </ListRow>

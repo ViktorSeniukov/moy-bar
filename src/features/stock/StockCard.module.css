@@ -31,3 +31,23 @@
 }
 .rating { margin-top: 2px; }
 .rating svg { width: 14px; height: 14px; }
+.fridge {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  cursor: pointer;
+  margin: -4px 0 10px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.fridge:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+.fridgeSub { display: block; font-weight: 400; color: var(--mut); }
+.fridge.soon { border-color: var(--warn); background: light-dark(#fdf1dc, #3a2a10); color: var(--warn); }
+.fridge.over { border-color: var(--bad); background: light-dark(#fbe3e0, #3d1915); color: var(--bad); }
+.fridge.soon .fridgeSub, .fridge.over .fridgeSub { color: inherit; }

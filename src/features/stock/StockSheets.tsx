@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { suggestOpened } from '../../domain/fridge';
 import { buyLogText, ingredientOf, drinkLogText } from '../../domain/logic';
 import { CATEGORIES } from '../../domain/seed';
 import type { Category, IngKey, Unit } from '../../domain/types';
@@ -12,6 +13,7 @@ import { draftToWine, wineToDraft, type WineDraft } from './wineDraft';
 import s from './StockSheets.module.css';
 
 export { WineSheet } from './WineSheet';
+export { FridgeSheet } from './FridgeSheet';
 
 interface SheetBase {
   onClose: () => void;
@@ -28,7 +30,10 @@ export function UseSheet({ id, onClose }: SheetBase & { id: string }) {
   const ml = u === 'мл';
   const wine = !!item && isWine(st, item.ing);
   const [v, setV] = useState(wine ? String(WINE_GLASS) : ml ? '50' : '1');
+  const [markOpened, setMarkOpened] = useState(true);
   if (!item) return null;
+  const n0 = parseNum(v);
+  const offerOpened = suggestOpened(st, item, n0);
   const presets: Preset[] = wine
     ? [{ value: WINE_GLASS, label: 'Бокал' }, { value: 100, label: '100' }, { value: 50, label: '50' }, { value: item.amt, label: 'Всё' }]
     : ml
@@ -38,7 +43,8 @@ export function UseSheet({ id, onClose }: SheetBase & { id: string }) {
     const n = parseNum(v);
     if (!(n > 0)) return false;
     const txt = drinkLogText(st, item, n);
-    toast(txt, st.applyDeltas([{ id: item.id, d: -n }], txt, 'use'));
+    const fx = suggestOpened(st, item, n) && markOpened ? [{ id: item.id, opened: Date.now() }] : undefined;
+    toast(txt, st.applyDeltas([{ id: item.id, d: -n }], txt, 'use', fx));
   };
   return (
     <Sheet title={`Выпил: ${item.name}`} onClose={onClose} onSubmit={submit} okText="Списать">
@@ -47,6 +53,12 @@ export function UseSheet({ id, onClose }: SheetBase & { id: string }) {
         <input id="sh-v" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} />
       </Field>
       <Presets items={presets} onPick={(x) => setV(toInput(x))} />
+      {offerOpened && (
+        <label className={s.check}>
+          <input type="checkbox" checked={markOpened} onChange={(e) => setMarkOpened(e.target.checked)} />
+          Отметить бутылку вскрытой — считать срок
+        </label>
+      )}
     </Sheet>
   );
 }
