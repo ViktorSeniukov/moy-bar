@@ -102,7 +102,7 @@ liquidColor(state, item): string                    // цвет жидкости
 Нет поля — нет отметки. Старые данные валидны; `normalizeBarState` чистит поля через `cleanFridgeFields`.
 В Firestore поля едут внутри `bars/{barId}/stock/{id}` — модель документов прежняя, правила менять не нужно.
 ```ts
-SHELF: Record<ShelfKind, { label; days: number | null }>   // пиво 2, игристое 3, белое/розовое 5, красное 5, креплёное 28, вермут 60, крепкое — нет
+SHELF: Record<ShelfKind, { label; days: number | null }>   // пиво 2, игристое 3, белое/розовое 3, красное 5, креплёное 28, вермут 60, крепкое — нет
 shelfKind(state, item): ShelfKind | undefined              // встроенные ингредиенты, иначе по словам в названии
 defaultKeepDays / keepDays(state, item)                    // keep позиции или по умолчанию
 ageText(since, now)                                        // «меньше часа» | «N ч» (< суток) | «N дн.», только целые

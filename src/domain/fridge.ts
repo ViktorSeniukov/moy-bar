@@ -15,7 +15,7 @@ export type ShelfKind = 'beer' | 'sparkling' | 'white' | 'red' | 'fortified' | '
 export const SHELF: Record<ShelfKind, { label: string; days: number | null }> = {
   beer: { label: 'Пиво', days: 2 },
   sparkling: { label: 'Игристое', days: 3 },
-  white: { label: 'Белое и розовое вино', days: 5 },
+  white: { label: 'Белое и розовое вино', days: 3 },
   red: { label: 'Красное вино', days: 5 },
   fortified: { label: 'Креплёное и десертное', days: 28 },
   vermouth: { label: 'Вермут', days: 60 },

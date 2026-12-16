@@ -55,7 +55,8 @@ describe('shelfKind / defaultKeepDays', () => {
   it('gives the roadmap defaults', () => {
     expect(defaultKeepDays(st, item({ ing: 'c_beer' }))).toBe(2);
     expect(defaultKeepDays(st, item({ ing: 'prosecco' }))).toBe(3);
-    expect(defaultKeepDays(st, item({ ing: 'wine_white' }))).toBe(5);
+    expect(defaultKeepDays(st, item({ ing: 'wine_white' }))).toBe(3);
+    expect(defaultKeepDays(st, item({ ing: 'wine_rose' }))).toBe(3);
     expect(defaultKeepDays(st, item({ ing: 'wine_red' }))).toBe(5);
     expect(defaultKeepDays(st, item({ ing: 'c_port' }))).toBe(28);
     expect(defaultKeepDays(st, item({ ing: 'verm_d' }))).toBe(60);
@@ -84,12 +85,19 @@ describe('fridgeStatus', () => {
   });
 
   it('counts the warning from opening: normal → soon a day before → over', () => {
-    const it0 = item({ fridge: T0 - 10 * DAY, opened: T0 });
+    const it0 = item({ ing: 'wine_red', fridge: T0 - 10 * DAY, opened: T0 });
     expect(fridgeStatus(st, it0, T0 + 2 * DAY)).toMatchObject({ level: 'ok', keep: 5, note: 'допить за 3 дня', openedText: 'вскрыта 2 дн. назад' });
     expect(fridgeStatus(st, it0, T0 + 4.5 * DAY)).toMatchObject({ level: 'soon', note: 'допить сегодня' });
     expect(fridgeStatus(st, it0, T0 + 4 * DAY)).toMatchObject({ level: 'soon', note: 'допить за 1 день' });
     expect(fridgeStatus(st, it0, T0 + 5 * DAY)).toMatchObject({ level: 'over', note: 'срок вышел' });
     expect(fridgeStatus(st, it0, T0 + 7.5 * DAY)).toMatchObject({ level: 'over', note: 'срок вышел 2 дн. назад' });
+  });
+
+  it('white and rosé warn after 3 days', () => {
+    const w = item({ fridge: T0, opened: T0 });
+    expect(fridgeStatus(st, w, T0 + 1.5 * DAY)).toMatchObject({ level: 'ok', keep: 3 });
+    expect(fridgeStatus(st, w, T0 + 2.5 * DAY)).toMatchObject({ level: 'soon' });
+    expect(fridgeStatus(st, w, T0 + 3 * DAY)).toMatchObject({ level: 'over' });
   });
 
   it('uses the item override and skips strong spirits and empty bottles', () => {
