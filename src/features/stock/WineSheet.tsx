@@ -5,7 +5,7 @@ import { fmt } from '../../lib/format';
 import { useBar } from '../../store/barStore';
 import { openSheet } from '../../app/sheets';
 import { useIsGuest } from '../../sync/useCloud';
-import { Bottle, Hint, Sheet } from '../../ui';
+import { Bottle, Glass, Hint, Sheet } from '../../ui';
 import { Hearts } from './Hearts';
 import s from './WineSheet.module.css';
 
@@ -62,7 +62,12 @@ export function WineSheet({ id, onClose }: { id: string; onClose: () => void }) 
             {head && <p className={s.sub}>{head}</p>}
             {!w.producer && !head && <p className={s.sub}>{i.n}</p>}
           </div>
-          {item.size > 0 && (
+          {guest && (
+            <div className={s.btl} role="img" aria-label="Винный бокал">
+              <Glass kind="wine" color={liquidColor(st, item)} />
+            </div>
+          )}
+          {item.size > 0 && !guest && (
             <div className={s.btl}>
               <Bottle level={item.amt / item.size} color={liquidColor(st, item)} />
               <span>{fmt(item.amt)} мл</span>

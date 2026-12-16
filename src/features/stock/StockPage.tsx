@@ -1,3 +1,4 @@
+import { guestStock } from '../../domain/glass';
 import { ingredientOf } from '../../domain/logic';
 import { CATEGORIES } from '../../domain/seed';
 import type { Category, StockItem } from '../../domain/types';
@@ -17,13 +18,15 @@ export function StockPage() {
   const setView = useView((v) => v.set);
   const now = useNow();
   const guest = useIsGuest();
-  const inFridge = st.stock.filter((s) => s.fridge !== undefined).length;
+  /** Гость видит только то, что есть и что показывается в бокале. */
+  const visible = guest ? guestStock(st) : st.stock;
+  const inFridge = visible.filter((s) => s.fridge !== undefined).length;
   const qq = q.trim().toLowerCase();
   const hay = (s: StockItem) => {
     const w = s.wine;
     return [s.name, ingredientOf(st, s.ing).n, w?.producer, w?.grape, w?.country, w?.region, w?.year].filter(Boolean).join(' ').toLowerCase();
   };
-  const items = st.stock.filter((s) => (!qq || hay(s).includes(qq)) && (!onlyFridge || s.fridge !== undefined));
+  const items = visible.filter((s) => (!qq || hay(s).includes(qq)) && (!onlyFridge || s.fridge !== undefined));
   const catOf = (s: StockItem): Category => {
     const c = ingredientOf(st, s.ing).c;
     return c in CATEGORIES ? c : 'fresh';
