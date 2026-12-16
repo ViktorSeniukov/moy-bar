@@ -11,7 +11,8 @@ export type SheetReq =
   | { t: 'make'; id: string }
   | { t: 'recipe'; id?: string }
   | { t: 'export' }
-  | { t: 'import' };
+  | { t: 'import' }
+  | { t: 'changes' };
 
 interface SheetStore {
   sheet: (SheetReq & { key: number }) | null;
