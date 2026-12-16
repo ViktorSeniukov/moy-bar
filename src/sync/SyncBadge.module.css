@@ -10,6 +10,9 @@
   gap: 8px;
   align-items: center;
   min-height: 40px;
+  flex: none;
+  margin-left: auto;
 }
+.on { padding: 8px; min-width: 40px; justify-content: center; border-color: transparent; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: #e6a74c; display: inline-block; flex: none; }
-.on .dot { background: #52c58d; }
+.on .dot { background: #52c58d; width: 12px; height: 12px; }

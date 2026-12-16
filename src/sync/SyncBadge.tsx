@@ -10,14 +10,23 @@ const TEXT: Record<Exclude<CloudStatus, 'off'>, string> = {
   noaccess: 'Нет доступа',
 };
 
-/** Плашка статуса облака в шапке; ведёт в «Журнал», где блок «Синхронизация» (у гостя — «Вы в гостях»). Скрыта, когда облако выключено. */
+/**
+ * Статус облака справа от названия бара; ведёт в «Журнал», где блок «Синхронизация» (у гостя — «Вы в гостях»).
+ * Когда всё синхронизировано — только зелёная точка (текст — для читалок и подсказки), иначе точка и текст.
+ * Скрыт, когда облако выключено.
+ */
 export function SyncBadge() {
   const status = useCloud((c) => c.status);
   if (status === 'off') return null;
   return (
-    <a className={cx(s.sync, status === 'ready' && s.on)} href="#zhurnal">
+    <a
+      className={cx(s.sync, status === 'ready' && s.on)}
+      href="#zhurnal"
+      title={TEXT[status]}
+      aria-label={TEXT[status]}
+    >
       <i className={s.dot} aria-hidden="true" />
-      {TEXT[status]}
+      {status !== 'ready' && TEXT[status]}
     </a>
   );
 }
