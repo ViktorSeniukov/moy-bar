@@ -21,25 +21,27 @@ describe('SyncCard / SyncBadge', () => {
     expect(screen.getByRole('button', { name: 'Войти через Google' })).toBeInTheDocument();
   });
 
-  it('готово, владелец: участники, форма доступа, другие бары', () => {
+  it('готово, владелец: гости с двумя именами, форма приглашения', () => {
     useCloud.setState({
       status: 'ready',
       email: 'a@x.com',
       signedIn: true,
+      role: 'owner',
       isOwner: true,
-      members: ['a@x.com', 'b@x.com'],
-      bars: [
-        { id: '1', name: 'Мой бар', ownerEmail: 'a@x.com' },
-        { id: '2', name: 'Бар друга', ownerEmail: 'c@x.com' },
+      guests: [
+        { email: 'g@x.com', name: 'Аня', own: 'Анна' },
+        { email: 'h@x.com' },
       ],
+      bars: [{ id: '1', name: 'Мой бар', ownerEmail: 'a@x.com', role: 'owner' }],
       currentBarId: '1',
     });
     render(<SyncCard />);
-    expect(screen.getByText('(вы)', { exact: false })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Убрать' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Дать доступ' })).toBeInTheDocument();
-    expect(screen.getByText(/Бар друга/)).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Открыть' })).toHaveLength(1);
+    expect(screen.getByText('Аня')).toBeInTheDocument();
+    expect(screen.getByText(/сам назвался «Анна»/)).toBeInTheDocument();
+    expect(screen.getByText('h@x.com')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Убрать' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Пригласить' })).toBeInTheDocument();
+    expect(screen.queryByText(/Доступ к бару есть у/)).toBeNull();
   });
 
   it('ошибка: текст и «Повторить»', () => {

@@ -162,6 +162,34 @@ describe('import validation', () => {
   });
 });
 
+describe('normalizeBarState: автор записи журнала (by)', () => {
+  const withLog = (log: unknown[]) => ({ stock: [], rec: [], ing: {}, log });
+  it('keeps valid by and old entries without it', () => {
+    const n = normalizeBarState(withLog([
+      { id: 'a', t: 1, k: 'buy', txt: 'x', ch: [], by: 'Виктор' },
+      { id: 'b', t: 2, k: 'ed', txt: 'y', ch: [] },
+    ]))!;
+    expect(n.log[0].by).toBe('Виктор');
+    expect('by' in n.log[1]).toBe(false);
+    expect(n.log[1]).toEqual({ id: 'b', t: 2, k: 'ed', txt: 'y', ch: [] });
+  });
+  it('drops garbage by but keeps the entry and the state', () => {
+    const json = JSON.stringify(withLog([
+      { id: 'a', t: 1, k: 'buy', txt: 'x', ch: [], by: 42 },
+      { id: 'b', t: 1, k: 'buy', txt: 'x', ch: [], by: '   ' },
+      { id: 'c', t: 1, k: 'buy', txt: 'x', ch: [], by: null },
+      { id: 'd', t: 1, k: 'buy', txt: 'x', ch: [], by: { n: 1 } },
+      { id: 'e', t: 1, k: 'buy', txt: 'x', ch: [], by: '  Аня ' + 'я'.repeat(100) },
+    ]));
+    const n = parseBarState(json)!;
+    expect(n).not.toBeNull();
+    expect(n.log).toHaveLength(5);
+    for (const e of n.log.slice(0, 4)) expect('by' in e).toBe(false);
+    expect(n.log[4].by).toBe(('Аня ' + 'я'.repeat(100)).slice(0, 60));
+    expect(normalizeBarState(JSON.parse(JSON.stringify(n)))).toEqual(n);
+  });
+});
+
 describe('demo / wipe / texts', () => {
   it('wiped state keeps recipes and dictionary', () => {
     const w = createWipedState();

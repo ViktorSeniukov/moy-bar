@@ -23,7 +23,10 @@ export function JournalPage() {
   const entries = st.log.map((e) => (
     <ListRow key={e.id} className={cx(e.u && s.undone)}>
       <span>
-        <span className={s.t}>{formatLogDate(e.t)} · {KIND[e.k] ?? ''}</span>
+        <span className={s.t}>
+          {formatLogDate(e.t)} · {KIND[e.k] ?? ''}
+          {e.by && <span className={s.by}> · {e.by}</span>}
+        </span>
         <br />
         <span className={s.x}>{e.txt}</span>
       </span>

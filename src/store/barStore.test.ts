@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDemoState } from '../domain/demo';
-import { STORAGE_KEY, getBar, pickState } from './barStore';
+import { STORAGE_KEY, getBar, pickState, setLogAuthor } from './barStore';
 import { useUi } from './uiStore';
 
 const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
@@ -227,6 +227,36 @@ describe('barStore: вино', () => {
     const fresh = await import('./barStore');
     expect(fresh.getBar().ing.prosecco).toEqual({ n: 'Просекко', u: 'мл', c: 'wine' });
     expect(fresh.getBar().ing.wine_red.c).toBe('wine');
+  });
+});
+
+describe('barStore: автор записей журнала', () => {
+  afterEach(() => setLogAuthor(null));
+
+  it('после setLogAuthor новые записи получают by (обрезано), отмена его не меняет', () => {
+    setLogAuthor('  Виктор  ');
+    const gin = byIng('gin');
+    const id = getBar().applyDeltas([{ id: gin.id, d: -50 }], 'x', 'use')!;
+    expect(getBar().log[0].by).toBe('Виктор');
+    getBar().deleteStockItem(byIng('aperol').id);
+    expect(getBar().log[0]).toMatchObject({ txt: expect.stringMatching(/^Удалено/), by: 'Виктор' });
+    setLogAuthor('Другой');
+    getBar().undo(id);
+    expect(getBar().log.find((e) => e.id === id)).toMatchObject({ u: 1, by: 'Виктор' });
+    expect(stored().log[1].by).toBe('Виктор');
+  });
+
+  it('длинное имя обрезается до 60 символов', () => {
+    setLogAuthor('a'.repeat(100));
+    getBar().applyDeltas([], 'x', 'ed');
+    expect(getBar().log[0].by).toBe('a'.repeat(60));
+  });
+
+  it('после setLogAuthor(null) поле by не пишется', () => {
+    setLogAuthor('Виктор');
+    setLogAuthor(null);
+    getBar().applyDeltas([{ id: byIng('gin').id, d: -10 }], 'x', 'use');
+    expect('by' in getBar().log[0]).toBe(false);
   });
 });
 

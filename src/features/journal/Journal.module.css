@@ -1,4 +1,5 @@
 .t { font-size: 13px; color: var(--mut); white-space: nowrap; }
+.by { color: var(--mut); }
 .undone { opacity: .5; }
 .undone .x { text-decoration: line-through; }
 .flat { margin: 0; }

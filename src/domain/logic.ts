@@ -1,6 +1,6 @@
 import { fmt, r3 } from '../lib/format';
 import { DEFAULT_INGREDIENTS } from './seed';
-import type { BarState, Delta, Ingredient, IngredientMap, IngKey, Recipe, StockItem } from './types';
+import type { BarState, Delta, Ingredient, IngredientMap, IngKey, LogEntry, Recipe, StockItem } from './types';
 import { cleanFridgeFields } from './fridge';
 import { WINE_KINDS, cleanWineInfo } from './wine';
 
@@ -220,6 +220,24 @@ function migrateStockItem(s: StockItem): StockItem {
   return w ? { ...rest, wine: w } : rest;
 }
 
+/** Максимальная длина имени автора записи журнала. */
+export const LOG_AUTHOR_MAX = 60;
+
+/** Имя автора записи журнала: обрезка пробелов и длины; пустое или не строка — undefined. */
+export function cleanLogAuthor(x: unknown): string | undefined {
+  if (typeof x !== 'string') return undefined;
+  const v = x.trim().slice(0, LOG_AUTHOR_MAX).trim();
+  return v || undefined;
+}
+
+/** Запись журнала: некорректное поле `by` отбрасывается (сама запись остаётся). */
+function migrateLogEntry(e: LogEntry): LogEntry {
+  if (!isObj(e) || !('by' in e)) return e;
+  const { by, ...rest } = e;
+  const v = cleanLogAuthor(by);
+  return v ? { ...rest, by: v } : rest;
+}
+
 /**
  * Приводит импортированные/загруженные данные к BarState (shop/log по умолчанию []), null если формат не тот.
  * Используется при чтении localStorage, импорте JSON и данных из облака; заодно мигрирует данные
@@ -234,7 +252,7 @@ export function normalizeBarState(x: unknown): BarState | null {
     ing: migrateIngredients(x.ing),
     stock: x.stock.map(migrateStockItem),
     shop: Array.isArray(raw.shop) ? (raw.shop as IngKey[]) : [],
-    log: Array.isArray(raw.log) ? (raw.log as BarState['log']) : [],
+    log: Array.isArray(raw.log) ? (raw.log as BarState['log']).map(migrateLogEntry) : [],
   };
 }
 

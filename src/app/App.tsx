@@ -2,6 +2,8 @@ import { CocktailsPage } from '../features/cocktails';
 import { JournalPage } from '../features/journal';
 import { ShoppingPage } from '../features/shopping';
 import { StockPage } from '../features/stock';
+import { NoAccess } from '../sync/GuestPanel';
+import { useCloud } from '../sync/cloud';
 import { Header } from './Header';
 import { SheetHost } from './SheetHost';
 import { Tabs } from './Tabs';
@@ -18,12 +20,24 @@ const PAGES: Record<Route, () => React.JSX.Element> = {
 };
 
 export function App() {
-  const route = useHashRoute();
+  const hashRoute = useHashRoute();
+  const status = useCloud((c) => c.status);
+  const guest = useCloud((c) => c.role === 'guest');
+  if (status === 'noaccess') {
+    return (
+      <>
+        <NoAccess />
+        <ToastHost />
+      </>
+    );
+  }
+  // гостю доступна только барная карта
+  const route: Route = guest ? 'kokteili' : hashRoute;
   const Page = PAGES[route];
   return (
     <>
       <Header route={route} />
-      <Tabs route={route} variant="mob" />
+      {!guest && <Tabs route={route} variant="mob" />}
       <main className={`wrap ${s.main}`} id="main">
         <Page />
       </main>

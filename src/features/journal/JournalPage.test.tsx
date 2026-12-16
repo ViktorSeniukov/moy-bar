@@ -54,3 +54,19 @@ describe('JournalPage — журнал-аккордеон на мобилке', 
     expect(screen.getByText(/Здесь появятся покупки/)).toBeInTheDocument();
   });
 });
+
+describe('JournalPage — автор записи', () => {
+  it('показывает автора, если он есть, и ничего — без него', () => {
+    screenIs(false);
+    useCloud.setState({ status: 'off' });
+    useBar.setState({
+      log: [
+        { id: 'a', t: Date.now(), k: 'buy', txt: 'Купил джин', ch: [], by: 'Виктор' },
+        { id: 'b', t: Date.now(), k: 'mk', txt: 'Негрони', ch: [] },
+      ],
+    });
+    const { container } = render(<JournalPage />);
+    expect(screen.getByText('· Виктор', { exact: false })).toBeInTheDocument();
+    expect(container.textContent?.match(/Виктор/g)).toHaveLength(1);
+  });
+});

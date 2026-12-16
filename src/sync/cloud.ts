@@ -6,14 +6,24 @@
 import { create } from 'zustand';
 import type { FirebaseApp } from 'firebase/app';
 import type { Auth, User } from 'firebase/auth';
-import type { DocumentData, Firestore, FirestoreError, Query, QuerySnapshot, Unsubscribe, WriteBatch } from 'firebase/firestore';
+import type {
+  DocumentData,
+  Firestore,
+  FirestoreError,
+  Query,
+  QueryDocumentSnapshot,
+  QuerySnapshot,
+  Unsubscribe,
+  WriteBatch,
+} from 'firebase/firestore';
+import { cleanGuestName, mergeGuests, normEmail, type GuestInfo } from '../domain/guests';
+import { parseBarState } from '../domain/logic';
 import type { BarState, LogEntry, Recipe, StockItem } from '../domain/types';
-import { lsGet, lsSet } from '../lib/storage';
-import { pickState, useBar } from '../store/barStore';
+import { lsGet, lsRemove, lsSet } from '../lib/storage';
+import { pickState, setLogAuthor, useBar } from '../store/barStore';
 import { useUi } from '../store/uiStore';
 import {
   META_KEY,
-  clean,
   computeOps,
   lastWithCollection,
   mergeRemote,
@@ -26,13 +36,17 @@ import {
 import { BAR_KEY, LOG_LIMIT, firebaseConfig } from './firebaseConfig';
 import { registerPwa } from './pwa';
 
-export type CloudStatus = 'off' | 'loading' | 'signedout' | 'ready' | 'error';
+/** `noaccess` — вошёл, но не владелец и не гость ни одного бара (или гостя удалили): сайт закрыт. */
+export type CloudStatus = 'off' | 'loading' | 'signedout' | 'ready' | 'error' | 'noaccess';
+
+/** Роль в открытом баре: владелец — всё, гость — только смотрит коктейли. */
+export type CloudRole = 'owner' | 'guest';
 
 export interface BarInfo {
   id: string;
   name: string;
-  /** Первый участник — владелец. */
   ownerEmail: string;
+  role: CloudRole;
 }
 
 export interface CloudState {
@@ -40,20 +54,30 @@ export interface CloudState {
   err: string;
   /** email вошедшего, в нижнем регистре; '' если не вошёл. */
   email: string;
-  /** Есть ли вошедший пользователь (для кнопки «Выйти» в состоянии ошибки). */
+  /** Есть ли вошедший пользователь (для кнопки «Выйти» в состоянии ошибки и «Нет доступа»). */
   signedIn: boolean;
+  /** Роль в открытом баре; null — бар не открыт. */
+  role: CloudRole | null;
   isOwner: boolean;
   barName: string;
-  members: string[];
+  ownerEmail: string;
+  /** Гости бара (видит только владелец). */
+  guests: GuestInfo[];
+  /** Гость: как его назвал владелец и как он назвался сам. */
+  me: { name?: string; own?: string };
   /** Все бары, к которым есть доступ. */
   bars: BarInfo[];
   currentBarId: string | null;
   signIn(): Promise<void>;
   signOut(): Promise<void>;
-  /** Выдать доступ (только владелец). true — если получилось. */
-  addMember(email: string): Promise<boolean>;
-  /** Убрать доступ (только владелец). Подтверждение — на стороне UI. */
-  removeMember(email: string): Promise<boolean>;
+  /** Пригласить гостя (только владелец). true — если получилось. */
+  addGuest(email: string, name?: string): Promise<boolean>;
+  /** Закрыть гостю доступ (только владелец). Подтверждение — на стороне UI. */
+  removeGuest(email: string): Promise<boolean>;
+  /** Имя гостя от владельца; пустое — убрать. */
+  renameGuest(email: string, name: string): Promise<boolean>;
+  /** Гость меняет своё имя; пустое — вернуть имя от владельца. */
+  setMyName(name: string): Promise<boolean>;
   openBar(id: string): void;
   retry(): void;
 }
@@ -122,17 +146,58 @@ function errCode(e: unknown): string {
 interface BarDoc {
   name?: string;
   owner?: string;
+  ownerEmail?: string;
+  /** Устарело: роль «участник» убрана, доступа не даёт. */
   members?: string[];
+  guests?: string[];
   ing?: BarState['ing'];
   shop?: BarState['shop'];
   created?: number;
+}
+
+interface GuestDoc {
+  name?: string;
+  own?: string;
+  added?: number;
+}
+
+/**
+ * Пока человек — гость чужого бара, в его localStorage лежит копия этого бара.
+ * Его собственные локальные данные на это время отложены сюда и возвращаются при выходе или потере доступа.
+ */
+export const GUEST_BACKUP_KEY = 'homebar.guestBackup';
+
+/** Отложить свои локальные данные и очистить журнал (гостю он не нужен и не виден). */
+function enterGuestMode(): void {
+  const s = useBar.getState();
+  if (lsGet(GUEST_BACKUP_KEY) === null) lsSet(GUEST_BACKUP_KEY, JSON.stringify(pickState(s)));
+  if (s.log.length) s.replaceAll({ ...pickState(s), log: [] });
+}
+
+/** Вернуть свои локальные данные, если они были отложены. */
+function leaveGuestMode(): void {
+  const raw = lsGet(GUEST_BACKUP_KEY);
+  if (raw === null) return;
+  const st = parseBarState(raw);
+  if (st) useBar.getState().replaceAll(st);
+  lsRemove(GUEST_BACKUP_KEY);
+}
+
+/** Имя автора для журнала: имя из Google, иначе email. */
+function authorName(u: User | null): string | null {
+  if (!u) return null;
+  return (u.displayName ?? '').trim() || (u.email ?? '').toLowerCase() || null;
 }
 
 /** Внутреннее состояние движка (не для React). */
 const eng = {
   user: null as User | null,
   barId: null as string | null,
+  role: null as CloudRole | null,
   owner: '' as string,
+  /** Гости из документа бара и из подколлекции — сводятся в CloudState.guests. */
+  guestEmails: [] as unknown,
+  guestDocs: [] as GuestInfo[],
   last: {} as LastMap,
   unsub: [] as Unsubscribe[],
   /** Растёт при каждом stopBar(): устаревшие колбэки и запросы игнорируются. */
@@ -161,10 +226,22 @@ function stopBar(): void {
   }
   eng.unsub = [];
   eng.barId = null;
+  eng.role = null;
   eng.owner = '';
+  eng.guestEmails = [];
+  eng.guestDocs = [];
   eng.last = {};
   eng.session += 1;
-  set({ currentBarId: null, members: [], isOwner: false, barName: '' });
+  set({ currentBarId: null, role: null, isOwner: false, barName: '', ownerEmail: '', guests: [], me: {} });
+}
+
+/** Сайт закрыт: вошёл, но доступа нет ни к одному бару. */
+function noAccess(): void {
+  stopBar();
+  lsSet(BAR_KEY, '');
+  leaveGuestMode();
+  setLogAuthor(null);
+  set({ status: 'noaccess', err: '', bars: [] });
 }
 
 /** Применить пришедшее с сервера к локальному стору. `eng.last` уже обновлён — подписка увидит пустой diff. */
@@ -185,67 +262,49 @@ async function openBar(pref: string | null): Promise<void> {
   set({ status: 'loading', err: '' });
   const { fs, db } = f;
   const em = (user.email ?? '').toLowerCase();
-  let snap: QuerySnapshot<DocumentData>;
-  try {
-    snap = await fs.getDocs(fs.query(fs.collection(db, 'bars'), fs.where('members', 'array-contains', em)));
-  } catch (e) {
-    if (my === eng.session) setError('Не удалось получить бары: ' + errCode(e));
-    return;
-  }
+  const bars = fs.collection(db, 'bars');
+  // запросы независимы: если один отклонён (например, правила ещё старые), второй всё равно работает
+  const [ownR, guestR] = await Promise.allSettled([
+    fs.getDocs(fs.query(bars, fs.where('owner', '==', user.uid))),
+    fs.getDocs(fs.query(bars, fs.where('guests', 'array-contains', em))),
+  ]);
   if (my !== eng.session) return;
-  const bars: BarInfo[] = snap.docs.map((d) => {
-    const b = d.data() as BarDoc;
-    return { id: d.id, name: b.name || 'Бар', ownerEmail: (b.members ?? [])[0] ?? '' };
-  });
-  set({ bars });
-  let id: string;
-  if (snap.docs.length) {
-    const pick =
-      snap.docs.find((d) => d.id === pref) ??
-      snap.docs.find((d) => (d.data() as BarDoc).owner !== user.uid) ??
-      snap.docs[0];
-    id = pick.id;
-  } else if (snap.metadata.fromCache) {
-    setError('Для первого входа нужен интернет.');
+  if (ownR.status === 'rejected' && guestR.status === 'rejected') {
+    setError('Не удалось получить бары: ' + errCode(ownR.reason));
     return;
+  }
+  const empty = { docs: [] as QueryDocumentSnapshot<DocumentData>[], metadata: { fromCache: false } };
+  const own = ownR.status === 'fulfilled' ? ownR.value : empty;
+  const asGuest = guestR.status === 'fulfilled' ? guestR.value : empty;
+  if (ownR.status === 'rejected' || guestR.status === 'rejected') {
+    console.error(ownR.status === 'rejected' ? ownR.reason : (guestR as PromiseRejectedResult).reason);
+  }
+  const info = (role: CloudRole) => (d: QueryDocumentSnapshot<DocumentData>): BarInfo => {
+    const b = d.data() as BarDoc;
+    return { id: d.id, name: b.name || 'Бар', ownerEmail: b.ownerEmail || (b.members ?? [])[0] || '', role };
+  };
+  const ownIds = new Set(own.docs.map((d) => d.id));
+  // у гостя один бар: берём первый, где он гость (и не владелец)
+  const guestBar = asGuest.docs.filter((d) => !ownIds.has(d.id)).slice(0, 1);
+  const list: BarInfo[] = [...own.docs.map(info('owner')), ...guestBar.map(info('guest'))];
+  set({ bars: list });
+  if (!list.length) {
+    if (own.metadata.fromCache || asGuest.metadata.fromCache) setError('Для первого входа нужен интернет.');
+    else noAccess();
+    return;
+  }
+  const pick = list.find((b) => b.id === pref) ?? list[0];
+  eng.role = pick.role;
+  if (pick.role === 'guest') {
+    enterGuestMode();
+    setLogAuthor(null);
   } else {
-    try {
-      id = await createBar(f, user, em);
-    } catch (e) {
-      if (my === eng.session) setError('Не удалось создать бар: ' + errCode(e));
-      return;
-    }
-    if (my !== eng.session) return;
-    set({ bars: [...useCloud.getState().bars, { id, name: 'Мой бар', ownerEmail: em }] });
+    leaveGuestMode();
+    setLogAuthor(authorName(user));
   }
-  lsSet(BAR_KEY, id);
-  listen(f, id);
-}
-
-/** Новый бар из локальных данных. Порядок важен для правил: сначала документ бара, потом подколлекции. */
-async function createBar(f: Fb, user: User, em: string): Promise<string> {
-  const { fs, db } = f;
-  const st = barData();
-  const ref = fs.doc(fs.collection(db, 'bars'));
-  await fs.setDoc(ref, {
-    name: 'Мой бар',
-    owner: user.uid,
-    members: [em],
-    ing: clean(st.ing),
-    shop: clean(st.shop),
-    created: Date.now(),
-  });
-  const items: [CollName, { id: string }][] = [
-    ...st.stock.map((o): [CollName, StockItem] => ['stock', o]),
-    ...st.rec.map((o): [CollName, Recipe] => ['rec', o]),
-    ...st.log.slice(0, LOG_LIMIT).map((o): [CollName, LogEntry] => ['log', o]),
-  ];
-  for (let i = 0; i < items.length; i += 400) {
-    const b = fs.writeBatch(db);
-    for (const [c, o] of items.slice(i, i + 400)) b.set(fs.doc(db, 'bars', ref.id, c, o.id), clean(o));
-    await b.commit();
-  }
-  return ref.id;
+  set({ role: pick.role, isOwner: pick.role === 'owner' });
+  lsSet(BAR_KEY, pick.id);
+  listen(f, pick.id);
 }
 
 function listen(f: Fb, id: string): void {
@@ -256,10 +315,13 @@ function listen(f: Fb, id: string): void {
   set({ currentBarId: id });
   const got = new Set<string>();
   const base = fs.doc(db, 'bars', id);
+  const guest = eng.role === 'guest';
+  // гость не подписан на журнал: ему он закрыт
+  const need = guest ? 3 : 4;
 
   const ready = (k: string): void => {
     got.add(k);
-    if (got.size === 4 && useCloud.getState().status !== 'ready') {
+    if (got.size === need && useCloud.getState().status !== 'ready') {
       eng.reopens = 0;
       set({ status: 'ready', err: '' });
     }
@@ -270,8 +332,7 @@ function listen(f: Fb, id: string): void {
       lsSet(BAR_KEY, '');
       eng.reopens += 1;
       if (eng.reopens > 2) {
-        stopBar();
-        setError('Нет доступа к бару.');
+        noAccess();
         return;
       }
       void openBar('');
@@ -296,10 +357,16 @@ function listen(f: Fb, id: string): void {
         eng.owner = d.owner ?? '';
         eng.last = { ...eng.last, [META_KEY]: metaJson(ing, shop) };
         applyRemote({ ing, shop });
+        const isOwner = !!eng.user && d.owner === eng.user.uid;
+        if (isOwner && !d.ownerEmail && eng.user?.email) {
+          // старые бары: запомнить email владельца, чтобы гость видел, чей это бар
+          fs.updateDoc(base, { ownerEmail: eng.user.email.toLowerCase() }).catch(() => {});
+        }
+        eng.guestEmails = d.guests ?? [];
         set({
           barName: d.name || 'Бар',
-          members: d.members ?? [],
-          isOwner: !!eng.user && d.owner === eng.user.uid,
+          ownerEmail: d.ownerEmail || (d.members ?? [])[0] || '',
+          guests: isOwner ? mergeGuests(eng.guestEmails, eng.guestDocs) : [],
         });
         ready('meta');
       },
@@ -324,7 +391,40 @@ function listen(f: Fb, id: string): void {
   };
   coll<StockItem>('stock', fs.collection(base, 'stock'));
   coll<Recipe>('rec', fs.collection(base, 'rec'));
+  if (guest) {
+    const em = (eng.user?.email ?? '').toLowerCase();
+    eng.unsub.push(
+      fs.onSnapshot(
+        fs.doc(base, 'guests', em),
+        (s) => {
+          if (my !== eng.session) return;
+          const d = (s.exists() ? s.data() : {}) as GuestDoc;
+          const me: CloudState['me'] = {};
+          const name = cleanGuestName(d.name);
+          const own = cleanGuestName(d.own);
+          if (name) me.name = name;
+          if (own) me.own = own;
+          set({ me });
+        },
+        () => {
+          /* имя необязательно: без него гость видит бар как обычно */
+        },
+      ),
+    );
+    return;
+  }
   coll<LogEntry>('log', fs.query(fs.collection(base, 'log'), fs.orderBy('t', 'desc'), fs.limit(LOG_LIMIT)));
+  eng.unsub.push(
+    fs.onSnapshot(
+      fs.collection(base, 'guests'),
+      (qs: QuerySnapshot<DocumentData>) => {
+        if (my !== eng.session) return;
+        eng.guestDocs = qs.docs.map((d) => ({ ...(d.data() as GuestDoc), email: d.id }));
+        set({ guests: mergeGuests(eng.guestEmails, eng.guestDocs) });
+      },
+      (e: unknown) => console.error(e),
+    ),
+  );
 }
 
 /* ---------- запись ---------- */
@@ -332,7 +432,8 @@ function listen(f: Fb, id: string): void {
 function push(): void {
   const f = fb;
   const barId = eng.barId;
-  if (!f || !barId || useCloud.getState().status !== 'ready') return;
+  // гость только смотрит: его устройство в облако ничего не пишет
+  if (!f || !barId || eng.role !== 'owner' || useCloud.getState().status !== 'ready') return;
   const { ops, last } = computeOps(barData(), eng.last, LOG_LIMIT);
   eng.last = last;
   if (!ops.length) return;
@@ -388,26 +489,72 @@ async function signIn(): Promise<void> {
   }
 }
 
-const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+/* ---------- гости ---------- */
 
-async function changeMembers(email: string, add: boolean): Promise<boolean> {
+/** Общая обёртка для записей про гостей: тост об ошибке, false — если не вышло. */
+async function guestWrite(ok: string | null, run: (f: Fb, barId: string) => Promise<void>): Promise<boolean> {
   const f = fb;
   const barId = eng.barId;
   if (!f || !barId) return false;
-  const em = email.trim().toLowerCase();
-  if (add && !EMAIL_RE.test(em)) {
-    toast('Проверьте email');
-    return false;
-  }
-  const { fs, db } = f;
   try {
-    await fs.updateDoc(fs.doc(db, 'bars', barId), { members: add ? fs.arrayUnion(em) : fs.arrayRemove(em) });
-    toast(add ? 'Доступ выдан: ' + em : 'Доступ убран');
+    await run(f, barId);
+    if (ok) toast(ok);
     return true;
   } catch (e) {
     toast('Не получилось: ' + errCode(e));
     return false;
   }
+}
+
+async function addGuest(email: string, name?: string): Promise<boolean> {
+  if (eng.role !== 'owner') return false;
+  const em = normEmail(email);
+  if (!em) {
+    toast('Проверьте email');
+    return false;
+  }
+  if (em === (eng.user?.email ?? '').toLowerCase()) {
+    toast('Это ваш email — вы владелец бара');
+    return false;
+  }
+  const nm = cleanGuestName(name);
+  return guestWrite('Гость приглашён: ' + (nm ?? em), async ({ fs, db }, barId) => {
+    const b = fs.writeBatch(db);
+    const g: GuestDoc = { added: Date.now() };
+    if (nm) g.name = nm;
+    b.set(fs.doc(db, 'bars', barId, 'guests', em), g, { merge: true });
+    b.update(fs.doc(db, 'bars', barId), { guests: fs.arrayUnion(em) });
+    await b.commit();
+  });
+}
+
+async function removeGuest(email: string): Promise<boolean> {
+  if (eng.role !== 'owner') return false;
+  const em = email.trim().toLowerCase();
+  return guestWrite('Доступ гостя закрыт', async ({ fs, db }, barId) => {
+    const b = fs.writeBatch(db);
+    b.update(fs.doc(db, 'bars', barId), { guests: fs.arrayRemove(em) });
+    b.delete(fs.doc(db, 'bars', barId, 'guests', em));
+    await b.commit();
+  });
+}
+
+async function renameGuest(email: string, name: string): Promise<boolean> {
+  if (eng.role !== 'owner') return false;
+  const em = email.trim().toLowerCase();
+  const nm = cleanGuestName(name);
+  return guestWrite(null, async ({ fs, db }, barId) => {
+    await fs.setDoc(fs.doc(db, 'bars', barId, 'guests', em), { name: nm ?? fs.deleteField() }, { merge: true });
+  });
+}
+
+async function setMyName(name: string): Promise<boolean> {
+  if (eng.role !== 'guest') return false;
+  const em = (eng.user?.email ?? '').toLowerCase();
+  const nm = cleanGuestName(name);
+  return guestWrite(nm ? 'Имя сохранено' : 'Имя сброшено', async ({ fs, db }, barId) => {
+    await fs.updateDoc(fs.doc(db, 'bars', barId, 'guests', em), { own: nm ?? fs.deleteField() });
+  });
 }
 
 /* ---------- запуск ---------- */
@@ -448,6 +595,8 @@ async function start(): Promise<void> {
       if (u) void openBar(lsGet(BAR_KEY));
       else {
         stopBar();
+        leaveGuestMode();
+        setLogAuthor(null);
         set({ status: 'signedout', bars: [] });
       }
     });
@@ -480,17 +629,22 @@ export const useCloud = create<CloudState>()(() => ({
   err: '',
   email: '',
   signedIn: false,
+  role: null,
   isOwner: false,
   barName: '',
-  members: [],
+  ownerEmail: '',
+  guests: [],
+  me: {},
   bars: [],
   currentBarId: null,
   signIn,
   async signOut() {
     if (fb) await fb.au.signOut(fb.auth);
   },
-  addMember: (email) => changeMembers(email, true),
-  removeMember: (email) => changeMembers(email, false),
+  addGuest,
+  removeGuest,
+  renameGuest,
+  setMyName,
   openBar(id) {
     void openBar(id);
   },
