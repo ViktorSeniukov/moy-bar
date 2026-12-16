@@ -32,8 +32,8 @@ service cloud.firestore {
 
     function isGuest(bar) {
       // та же форма, что у прежнего `me() in members` — проверенно работает и в запросах array-contains;
-        // у бара без поля guests выражение даёт ошибку, а ошибка в правилах = отказ
-        return hasEmail() && myEmail() in bar.guests;
+      // у бара без поля guests выражение даёт ошибку, а ошибка в правилах = отказ
+      return hasEmail() && myEmail() in bar.guests;
     }
 
     function canRead(bar) {
