@@ -96,5 +96,12 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
+    // фиктивный конфиг Firebase: тесты облака работают на поддельном SDK и не ходят в сеть
+    env: {
+      VITE_FIREBASE_API_KEY: 'test-api-key',
+      VITE_FIREBASE_AUTH_DOMAIN: 'test.firebaseapp.com',
+      VITE_FIREBASE_PROJECT_ID: 'test',
+      VITE_FIREBASE_APP_ID: '1:0:web:test',
+    },
   },
 });

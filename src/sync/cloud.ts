@@ -1,7 +1,7 @@
 /**
  * Облако (Firebase) — порт раздела «облако» первой версии.
  * Firebase грузится лениво (`import()`), поэтому без облака приложение его не скачивает.
- * Внутри iframe (превью) и не по http(s) облако выключено: status 'off'.
+ * Внутри iframe (превью), не по http(s) и без конфига Firebase в переменных окружения облако выключено: status 'off'.
  */
 import { create } from 'zustand';
 import type { FirebaseApp } from 'firebase/app';
@@ -81,7 +81,7 @@ async function loadFirebase(): Promise<Fb> {
   if (!fbLoading) {
     fbLoading = (async () => {
       const [app, fs, au] = await Promise.all([import('firebase/app'), import('firebase/firestore'), import('firebase/auth')]);
-      const fbApp = app.getApps().length ? app.getApp() : app.initializeApp(firebaseConfig);
+      const fbApp = app.getApps().length ? app.getApp() : app.initializeApp(firebaseConfig!);
       let db: Firestore;
       try {
         db = fs.initializeFirestore(fbApp, {
@@ -415,8 +415,9 @@ async function changeMembers(email: string, add: boolean): Promise<boolean> {
 let started = false;
 let unsubAuth: Unsubscribe | null = null;
 
-/** Облако доступно: не в iframe и по http(s). */
+/** Облако доступно: конфиг Firebase задан, не в iframe и по http(s). */
 export function cloudAllowed(): boolean {
+  if (!firebaseConfig) return false;
   try {
     if (window.top !== window) return false;
   } catch {
