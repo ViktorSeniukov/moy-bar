@@ -82,9 +82,18 @@ export function saveBarState(s: BarState): void {
   lsSet(STORAGE_KEY, JSON.stringify(pickState(s)));
 }
 
+/** Автор новых записей журнала (имя из Google); null — не писать поле `by` (локальный режим). */
+let logAuthor: string | undefined;
+
+/** Задаёт автора новых записей журнала; вызывает облако при входе/выходе. Пробелы обрезаются, длина — до 60 символов. */
+export function setLogAuthor(name: string | null): void {
+  logAuthor = name == null ? undefined : L.cleanLogAuthor(name);
+}
+
 function entry(k: LogKind, txt: string, ch: Delta[], fp?: FridgePrev[]): LogEntry {
   const e: LogEntry = { id: uid(), t: Date.now(), k, txt, ch };
   if (fp?.length) e.fp = fp;
+  if (logAuthor) e.by = logAuthor;
   return e;
 }
 

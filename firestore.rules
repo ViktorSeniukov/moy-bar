@@ -1,0 +1,92 @@
+rules_version = '2';
+
+// Правила Firestore для «Мой бар» (R1 «Гости»).
+// Роли: владелец (bar.owner == uid) — полный доступ; гость (email в bar.guests) — только чтение
+// бара, склада и рецептов + своё имя `own` в guests/{email}. Старое поле `members` доступа не даёт.
+// Создавать и удалять бары нельзя никому.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // email из токена в нижнем регистре; только подтверждённый (у Google-входа всегда true)
+    function hasEmail() {
+      return signedIn()
+        && request.auth.token.get('email', null) is string
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function barData(barId) {
+      return get(/databases/$(database)/documents/bars/$(barId)).data;
+    }
+
+    function isOwner(bar) {
+      return signedIn() && bar.owner == request.auth.uid;
+    }
+
+    function isGuest(bar) {
+      return hasEmail() && myEmail() in bar.get('guests', []);
+    }
+
+    function canRead(bar) {
+      return isOwner(bar) || isGuest(bar);
+    }
+
+    // необязательная строка не длиннее 40 символов
+    function optName(data, key) {
+      return !(key in data) || (data[key] is string && data[key].size() <= 40);
+    }
+
+    match /bars/{barId} {
+      // get и list (запросы owner == uid и guests array-contains email)
+      allow read: if canRead(resource.data);
+      allow create, delete: if false;
+      allow update: if isOwner(resource.data)
+        && request.resource.data.owner == resource.data.owner
+        && (!('guests' in request.resource.data) || request.resource.data.guests is list);
+
+      match /stock/{id} {
+        allow read: if canRead(barData(barId));
+        allow write: if isOwner(barData(barId));
+      }
+
+      match /rec/{id} {
+        allow read: if canRead(barData(barId));
+        allow write: if isOwner(barData(barId));
+      }
+
+      // журнал — только владельцу
+      match /log/{id} {
+        allow read, write: if isOwner(barData(barId));
+      }
+
+      // id документа = email гостя в нижнем регистре
+      match /guests/{email} {
+        function isSelf() {
+          return isGuest(barData(barId)) && email == myEmail();
+        }
+
+        allow read: if isOwner(barData(barId)) || isSelf();
+        allow create: if isOwner(barData(barId))
+          && optName(request.resource.data, 'name')
+          && optName(request.resource.data, 'own');
+        allow update: if (
+            isOwner(barData(barId))
+            && optName(request.resource.data, 'name')
+            && optName(request.resource.data, 'own')
+          ) || (
+            isSelf()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['own'])
+            && optName(request.resource.data, 'own')
+          );
+        allow delete: if isOwner(barData(barId));
+      }
+    }
+  }
+}

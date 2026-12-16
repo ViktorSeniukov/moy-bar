@@ -7,7 +7,8 @@ import { toast } from '../../app/notify';
 import { Button, Card, Row, cx } from '../../ui';
 import s from './Cocktails.module.css';
 
-export function RecipeCard({ recipe: r }: { recipe: Recipe }) {
+/** `readOnly` — для гостя: рецепт и отметки наличия без кнопок. */
+export function RecipeCard({ recipe: r, readOnly = false }: { recipe: Recipe; readOnly?: boolean }) {
   const st = useBar();
   const m = missing(st, r);
   const ok = !m.length;
@@ -38,14 +39,16 @@ export function RecipeCard({ recipe: r }: { recipe: Recipe }) {
         })}
       </ul>
       {r.how && <p className={s.how}>{r.how}</p>}
-      <Row className={s.actions}>
-        {ok ? (
-          <Button size="sm" onClick={() => openSheet({ t: 'make', id: r.id })}>Приготовил</Button>
-        ) : (
-          <Button size="sm" variant="ghost" onClick={() => { useBar.getState().addToShop(m); toast('Добавлено в список покупок'); }}>В список покупок</Button>
-        )}
-        <Button size="sm" variant="ghost" icon aria-label={`Изменить рецепт: ${r.name}`} onClick={() => openSheet({ t: 'recipe', id: r.id })}>✎</Button>
-      </Row>
+      {!readOnly && (
+        <Row className={s.actions}>
+          {ok ? (
+            <Button size="sm" onClick={() => openSheet({ t: 'make', id: r.id })}>Приготовил</Button>
+          ) : (
+            <Button size="sm" variant="ghost" onClick={() => { useBar.getState().addToShop(m); toast('Добавлено в список покупок'); }}>В список покупок</Button>
+          )}
+          <Button size="sm" variant="ghost" icon aria-label={`Изменить рецепт: ${r.name}`} onClick={() => openSheet({ t: 'recipe', id: r.id })}>✎</Button>
+        </Row>
+      )}
     </Card>
   );
 }
