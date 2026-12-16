@@ -324,6 +324,8 @@ function listen(f: Fb, id: string): void {
     if (got.size === need && useCloud.getState().status !== 'ready') {
       eng.reopens = 0;
       set({ status: 'ready', err: '' });
+      // бар загружен целиком: владелец один раз добавляет лёд (R6) и отправляет в облако; гость получит готовое
+      if (!guest) useBar.getState().migrateIce();
     }
   };
   const fail = (e: Pick<FirestoreError, 'code'> & { message?: string }): void => {

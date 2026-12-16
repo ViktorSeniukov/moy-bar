@@ -287,7 +287,7 @@ describe('demo: вино', () => {
     expect(d.stock.filter((x) => x.ing !== 'wine_red' && x.ing !== 'wine_white').every((x) => !('wine' in x))).toBe(true);
     expect(d.ing.prosecco.c).toBe('wine');
     const sangria = d.rec.find((r) => r.name === 'Сангрия')!;
-    expect(sangria.items.map((i) => i.i)).toEqual(['wine_red', 'triple', 'orange', 'soda']);
+    expect(sangria.items.map((i) => i.i)).toEqual(['wine_red', 'triple', 'orange', 'soda', 'ice']);
     expect(missing(d, sangria)).toEqual([]);
     expect(d.rec.find((r) => r.name === 'Апероль шприц')!.items.some((i) => i.i === 'prosecco')).toBe(true);
   });

@@ -116,7 +116,9 @@ const qSnap = <T extends { id: string }>(items: T[]) => ({
   docs: items.map((o) => ({ id: o.id, data: () => ({ ...o }) })),
 });
 
-const ING = { gin: { n: 'Джин', u: 'мл', c: 'strong' } };
+/** Справочник облачного бара; лёд уже есть — значит, миграция R6 прошла и писать нечего. */
+const ING = { gin: { n: 'Джин', u: 'мл', c: 'strong' }, ice: { n: 'Лёд', u: 'г', c: 'fresh' } };
+const OLD_ING = { gin: { n: 'Джин', u: 'мл', c: 'strong' } };
 const remoteStock: StockItem[] = [{ size: 700, amt: 500, ing: 'gin', name: 'Beefeater', id: 'S1' } as StockItem];
 const remoteRec: Recipe[] = [{ id: 'R1', name: 'Джин', kind: 'Шот', how: '', items: [{ i: 'gin', a: 40, o: false }] }];
 const remoteLog: LogEntry[] = [{ id: 'L1', t: 1, k: 'buy', txt: 'Купил', ch: [] }];
@@ -270,5 +272,34 @@ describe('cloud engine (поддельный Firebase)', () => {
     expect(h.writes).toHaveLength(n);
     h.authCb!(null);
     expect(useCloud.getState().status).toBe('signedout');
+  });
+
+  it('лёд (R6): владелец один раз добавляет лёд в справочник и рецепты, когда бар загружен целиком', async () => {
+    h.bars[0].data = { ...h.bars[0].data, guests: ['g@x.com'] };
+    h.authCb!({ uid: 'u1', email: 'a@x.com', displayName: 'Виктор' });
+    await flush();
+    const n = h.writes.length;
+    const rec: Recipe[] = [
+      ...remoteRec,
+      { id: 'R2', name: 'Джин-тоник', kind: 'Лонг', how: 'Хайбол, много льда.', items: [{ i: 'gin', a: 50, o: false }] },
+    ];
+    h.listeners.get('bars/mine')!.next(docSnap({ ...h.bars[0].data, ing: OLD_ING, shop: [] }));
+    h.listeners.get('bars/mine/stock')!.next(qSnap(remoteStock));
+    await flush();
+    expect(h.writes).toHaveLength(n); // бар ещё не целиком — ничего не трогаем
+    h.listeners.get('bars/mine/rec')!.next(qSnap(rec));
+    h.listeners.get('bars/mine/log')!.next(qSnap(remoteLog));
+    await flush();
+    expect(useCloud.getState().status).toBe('ready');
+    expect(h.writes).toHaveLength(n + 1);
+    const ops = h.writes[n];
+    const meta = ops.find((o) => o.path === 'bars/mine');
+    expect(meta?.kind).toBe('update');
+    expect((meta?.data as { ing: Record<string, unknown> }).ing.ice).toEqual({ n: 'Лёд', u: 'г', c: 'fresh' });
+    const r2 = ops.find((o) => o.path === 'bars/mine/rec/R2');
+    expect(r2?.kind).toBe('set');
+    expect((r2?.data as unknown as Recipe).items).toContainEqual({ i: 'ice', a: 200, o: false });
+    expect(ops.some((o) => o.path === 'bars/mine/rec/R1')).toBe(false);
+    h.authCb!(null);
   });
 });
