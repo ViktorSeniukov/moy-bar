@@ -8,6 +8,7 @@ export type SheetReq =
   | { t: 'new'; pre?: IngKey }
   | { t: 'edit'; id: string }
   | { t: 'wine'; id: string }
+  | { t: 'fridge'; id: string }
   | { t: 'make'; id: string }
   | { t: 'recipe'; id?: string }
   | { t: 'export' }

@@ -15,6 +15,7 @@ src/
     seed.ts        справочники и демо-данные (готово)
     logic.ts       расчёты: наличие, сверка рецептов, списание, рекомендации, статистика, импорт/миграция
     wine.ts        раздел «Вино»: виды, подписи, cleanWineInfo и помощники карточки вина
+    fridge.ts      холодильник: «в холодильнике N ч/дн.», «вскрыта», сроки для начатых бутылок
     changelog.ts   «Что нового»: разбор коммитов по Conventional Commits
     demo.ts        createDemoState(), createEmptyStock()
     *.test.ts
@@ -96,10 +97,36 @@ liquidColor(state, item): string                    // цвет жидкости
 - `ing.prosecco` с `c: 'liq'` переносится в `c: 'wine'` (название сохраняется);
 - `stock[].wine` прогоняется через `cleanWineInfo`, пустое/мусорное поле удаляется.
 
+### domain/fridge.ts (холодильник)
+Необязательные поля позиции склада: `fridge` (в холодильнике с, ms), `opened` (вскрыта, ms), `keep` (свой срок, дней 1–3650).
+Нет поля — нет отметки. Старые данные валидны; `normalizeBarState` чистит поля через `cleanFridgeFields`.
+В Firestore поля едут внутри `bars/{barId}/stock/{id}` — модель документов прежняя, правила менять не нужно.
+```ts
+SHELF: Record<ShelfKind, { label; days: number | null }>   // пиво 2, игристое 3, белое/розовое 3, красное 5, креплёное 28, вермут 60, крепкое — нет
+shelfKind(state, item): ShelfKind | undefined              // встроенные ингредиенты, иначе по словам в названии
+defaultKeepDays / keepDays(state, item)                    // keep позиции или по умолчанию
+ageText(since, now)                                        // «меньше часа» | «N ч» (< суток) | «N дн.», только целые
+fridgeStatus(state, item, now)                             // плашка: text, openedText, level ok|soon|over, note
+applyFridge(stock, patches) → { stock, prev }              // patch: undefined — не трогать, null — снять
+revertFridge(stock, prev)                                  // отмена по LogEntry.fp
+fridgeLogText(item, patch)
+canFridge(state, item)      // холодильник — только пиво и вино всех видов (раздел «Вино» или по названию)
+canOpen / isWineLike        // «вскрыта» и срок — только вино (не пиво)
+looksOpened(state, item)    // вино без отметки, остаток меньше объёма
+autoOpenPatches(state, stock, applied, now) // списали из невскрытого вина → opened = now
+toFridgePatch(state, item, now)             // ❄: fridge = now; начатое вино — ещё и opened = now
+```
+`barStore` сам добавляет `autoOpenPatches` при любом списании (Выпил, Приготовил, «Изменить» с меньшим остатком)
+в ту же запись журнала — отмена возвращает и остаток, и отметку.
+Предупреждение — только для вскрытого вина в холодильнике с остатком; считается от `opened`:
+обычный цвет → `soon` за сутки до срока → `over` после срока. Запись журнала хранит прежние значения
+в необязательном `LogEntry.fp: FridgePrev[]`, отмена возвращает их.
+
 ### store/barStore.ts
 `useBar` — Zustand-стор, состояние = `BarState`, плюс действия:
 ```ts
-applyDeltas(ch: Delta[], txt: string, kind: LogKind): string | null // id записи журнала, null если ничего не изменилось
+applyDeltas(ch: Delta[], txt: string, kind: LogKind, fx?: FridgePatch[]): string | null // id записи журнала, null если ничего не изменилось; fx — заодно поля холодильника
+setFridge(id: string, p: Omit<FridgePatch, 'id'>): string | null // лог 'ed', отменяемо; null — ничего не изменилось
 undo(logId: string): void
 addStockItem(p: { name: string; ing: IngKey; amt: number; size: number; wine?: WineInfo }): string // лог kind 'add', убирает ing из shop
 updateStockItem(id: string, p: { name?: string; ing?: IngKey; amt?: number; size?: number; wine?: WineInfo | null }): string | null

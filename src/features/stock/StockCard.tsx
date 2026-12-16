@@ -1,15 +1,24 @@
+import { canFridge, fridgeStatus, toFridgePatch } from '../../domain/fridge';
 import { stockLevel } from '../../domain/logic';
 import { liquidColor, wineSubtitle } from '../../domain/wine';
 import type { Ingredient, StockItem } from '../../domain/types';
 import { fmt } from '../../lib/format';
 import { openSheet } from '../../app/sheets';
+import { toast } from '../../app/notify';
 import { useBar } from '../../store/barStore';
 import { Bottle, Button, Card, Count, Row, cx } from '../../ui';
 import { Hearts } from './Hearts';
 import s from './StockCard.module.css';
 
-export function StockCard({ item, ingredient: i }: { item: StockItem; ingredient: Ingredient }) {
+export function StockCard({ item, ingredient: i, now }: { item: StockItem; ingredient: Ingredient; now: number }) {
   const ingMap = useBar((x) => x.ing);
+  const fridge = fridgeStatus({ ing: ingMap }, item, now);
+  const openFridge = () => openSheet({ t: 'fridge', id: item.id });
+  const toFridge = () => {
+    const bar = useBar.getState();
+    const logId = bar.setFridge(item.id, toFridgePatch(bar, item, Date.now()));
+    if (logId) toast(useBar.getState().log[0].txt, logId);
+  };
   const level = stockLevel(item);
   const wine = i.c === 'wine';
   const sub = wine ? wineSubtitle(item.wine) : '';
@@ -40,9 +49,23 @@ export function StockCard({ item, ingredient: i }: { item: StockItem; ingredient
         {sub && <span className={s.ing}>{sub}</span>}
         {wine && item.wine?.rating && <Hearts className={s.rating} label="Оценка" value={item.wine.rating} />}
         <span className={s.amt}>{amount}</span>
+        {fridge && (
+          <button
+            type="button"
+            className={cx(s.fridge, fridge.level !== 'ok' && s[fridge.level])}
+            onClick={openFridge}
+            aria-label={`Холодильник: ${[fridge.text, fridge.openedText, fridge.note].filter(Boolean).join(', ')}. Изменить`}
+          >
+            <span aria-hidden="true">❄</span> {fridge.text}
+            {fridge.openedText && <span className={s.fridgeSub}>{fridge.openedText}{fridge.note ? ` · ${fridge.note}` : ''}</span>}
+          </button>
+        )}
         <Row>
           <Button size="sm" disabled={item.amt <= 0} onClick={() => openSheet({ t: 'use', id: item.id })}>Выпил</Button>
           <Button size="sm" variant="ghost" onClick={() => openSheet({ t: 'buy', id: item.id })}>Купил</Button>
+          {!fridge && canFridge({ ing: ingMap }, item) && (
+            <Button size="sm" variant="ghost" icon aria-label={`В холодильник: ${item.name}`} title="В холодильник" onClick={toFridge}>❄</Button>
+          )}
           <Button size="sm" variant="ghost" icon aria-label={`Изменить: ${item.name}`} onClick={() => openSheet({ t: 'edit', id: item.id })}>✎</Button>
         </Row>
       </div>

@@ -12,6 +12,7 @@ import { draftToWine, wineToDraft, type WineDraft } from './wineDraft';
 import s from './StockSheets.module.css';
 
 export { WineSheet } from './WineSheet';
+export { FridgeSheet } from './FridgeSheet';
 
 interface SheetBase {
   onClose: () => void;

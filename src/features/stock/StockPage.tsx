@@ -4,20 +4,24 @@ import type { Category, StockItem } from '../../domain/types';
 import { useBar } from '../../store/barStore';
 import { openSheet } from '../../app/sheets';
 import { useView } from '../../app/view';
-import { Button, CardGrid, DemoNote, EmptyState, GroupHeading, SearchInput, Toolbar } from '../../ui';
+import { useNow } from '../../lib/useNow';
+import { Button, CardGrid, Chip, ChipRow, DemoNote, EmptyState, GroupHeading, SearchInput, Toolbar } from '../../ui';
 import { StockCard } from './StockCard';
 
 /** Склад: поиск, группы по разделам, карточки бутылок. */
 export function StockPage() {
   const st = useBar();
   const q = useView((v) => v.stockQuery);
+  const onlyFridge = useView((v) => v.stockFridge);
   const setView = useView((v) => v.set);
+  const now = useNow();
+  const inFridge = st.stock.filter((s) => s.fridge !== undefined).length;
   const qq = q.trim().toLowerCase();
   const hay = (s: StockItem) => {
     const w = s.wine;
     return [s.name, ingredientOf(st, s.ing).n, w?.producer, w?.grape, w?.country, w?.region, w?.year].filter(Boolean).join(' ').toLowerCase();
   };
-  const items = st.stock.filter((s) => !qq || hay(s).includes(qq));
+  const items = st.stock.filter((s) => (!qq || hay(s).includes(qq)) && (!onlyFridge || s.fridge !== undefined));
   const catOf = (s: StockItem): Category => {
     const c = ingredientOf(st, s.ing).c;
     return c in CATEGORIES ? c : 'fresh';
@@ -37,6 +41,12 @@ export function StockPage() {
         <SearchInput placeholder="Поиск по складу" aria-label="Поиск по складу" value={q} onChange={(e) => setView({ stockQuery: e.target.value })} />
         <Button variant="brass" onClick={() => openSheet({ t: 'new' })}>+ Купил новое</Button>
       </Toolbar>
+      {(inFridge > 0 || onlyFridge) && (
+        <ChipRow label="Фильтр склада">
+          <Chip pressed={!onlyFridge} onClick={() => setView({ stockFridge: false })}>Всё</Chip>
+          <Chip pressed={onlyFridge} onClick={() => setView({ stockFridge: true })}>❄ В холодильнике · {inFridge}</Chip>
+        </ChipRow>
+      )}
       <DemoNote show={!st.log.length} />
       {groups.length ? (
         groups.map((g) => (
@@ -44,13 +54,13 @@ export function StockPage() {
             <GroupHeading>{CATEGORIES[g.c]}</GroupHeading>
             <CardGrid>
               {g.list.map((s) => (
-                <StockCard key={s.id} item={s} ingredient={ingredientOf(st, s.ing)} />
+                <StockCard key={s.id} item={s} ingredient={ingredientOf(st, s.ing)} now={now} />
               ))}
             </CardGrid>
           </section>
         ))
       ) : (
-        <EmptyState title="Пусто" text={qq ? 'Ничего не нашлось.' : 'Добавьте первую бутылку кнопкой «Купил новое».'} />
+        <EmptyState title="Пусто" text={onlyFridge && !qq ? 'В холодильнике ничего нет — отметьте бутылку кнопкой ❄ на карточке.' : qq ? 'Ничего не нашлось.' : 'Добавьте первую бутылку кнопкой «Купил новое».'} />
       )}
     </>
   );
