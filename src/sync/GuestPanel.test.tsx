@@ -33,6 +33,8 @@ describe('гость и «Нет доступа»', () => {
     expect(screen.queryByRole('button', { name: 'Приготовил' })).toBeNull();
     expect(screen.queryByRole('button', { name: '+ Рецепт' })).toBeNull();
     expect(screen.queryByText('Вы в гостях')).toBeNull();
+    expect(screen.getByText('вин на выбор')).toBeInTheDocument();
+    expect(screen.queryByText('рецептов доступно')).toBeNull();
   });
 
   it('гость: склад только для просмотра', () => {

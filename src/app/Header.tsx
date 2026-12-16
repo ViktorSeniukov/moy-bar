@@ -1,5 +1,6 @@
 import { lowStock, missing } from '../domain/logic';
-import { guestRecipes } from '../domain/guests';
+import { guestStats } from '../domain/guests';
+import { plural } from '../lib/format';
 import { useBar } from '../store/barStore';
 import { useCloud } from '../sync/cloud';
 import { SyncBadge } from '../sync/SyncBadge';
@@ -25,16 +26,7 @@ export function Header({ route }: { route: Route }) {
           <SyncBadge />
         </div>
         {guest ? (
-          <div className={s.stats}>
-            <div className={s.stat}>
-              <b>{inStock}</b>
-              <span>позиций в наличии</span>
-            </div>
-            <div className={s.stat}>
-              <b>{guestRecipes(st).length}</b>
-              <span>можно приготовить</span>
-            </div>
-          </div>
+          <GuestStatsRow />
         ) : (
           <div className={s.stats}>
             <div className={s.stat}>
@@ -57,5 +49,26 @@ export function Header({ route }: { route: Route }) {
         <Tabs route={route} variant="desk" guest={guest} />
       </div>
     </header>
+  );
+}
+
+/** Шапка гостя: что можно приготовить сейчас и сколько вин на выбор. */
+function GuestStatsRow() {
+  const g = guestStats(useBar());
+  return (
+    <div className={s.stats}>
+      <div className={s.stat}>
+        <b>{g.cocktails}</b>
+        <span>{plural(g.cocktails, ['коктейль', 'коктейля', 'коктейлей'])} можно приготовить</span>
+      </div>
+      <div className={s.stat}>
+        <b>{g.shots}</b>
+        <span>{plural(g.shots, ['шот', 'шота', 'шотов'])} можно приготовить</span>
+      </div>
+      <div className={s.stat}>
+        <b>{g.wines}</b>
+        <span>вин на выбор</span>
+      </div>
+    </div>
   );
 }
