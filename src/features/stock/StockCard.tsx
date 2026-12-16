@@ -1,4 +1,5 @@
 import { canFridge, fridgeStatus, toFridgePatch } from '../../domain/fridge';
+import { GLASS_NAMES, glassOf } from '../../domain/glass';
 import { stockLevel } from '../../domain/logic';
 import { liquidColor, wineSubtitle } from '../../domain/wine';
 import type { Ingredient, StockItem } from '../../domain/types';
@@ -6,11 +7,11 @@ import { fmt } from '../../lib/format';
 import { openSheet } from '../../app/sheets';
 import { toast } from '../../app/notify';
 import { useBar } from '../../store/barStore';
-import { Bottle, Button, Card, Count, Row, cx } from '../../ui';
+import { Bottle, Button, Card, Count, Glass, Row, cx } from '../../ui';
 import { Hearts } from './Hearts';
 import s from './StockCard.module.css';
 
-/** `readOnly` — для гостя: уровень, остаток и холодильник видны, кнопок действий нет; карточка вина открывается. */
+/** `readOnly` — для гостя: напиток в бокале, без остатка и уровня; холодильник виден, кнопок действий нет; карточка вина открывается. */
 export function StockCard({ item, ingredient: i, now, readOnly = false }: { item: StockItem; ingredient: Ingredient; now: number; readOnly?: boolean }) {
   const ingMap = useBar((x) => x.ing);
   const fridge = fridgeStatus({ ing: ingMap }, item, now);
@@ -20,7 +21,8 @@ export function StockCard({ item, ingredient: i, now, readOnly = false }: { item
     const logId = bar.setFridge(item.id, toFridgePatch(bar, item, Date.now()));
     if (logId) toast(useBar.getState().log[0].txt, logId);
   };
-  const level = stockLevel(item);
+  const level = readOnly ? 'ok' : stockLevel(item);
+  const glass = readOnly ? glassOf({ ing: ingMap }, item) : null;
   const wine = i.c === 'wine';
   const sub = wine ? wineSubtitle(item.wine) : '';
   const amount =
@@ -29,7 +31,11 @@ export function StockCard({ item, ingredient: i, now, readOnly = false }: { item
   return (
     <Card as="article" className={cx(s.sc, level !== 'ok' && s[level])}>
       <div>
-        {item.size ? (
+        {glass ? (
+          <span role="img" aria-label={GLASS_NAMES[glass]} title={GLASS_NAMES[glass]}>
+            <Glass kind={glass} color={liquidColor({ ing: ingMap }, item)} />
+          </span>
+        ) : item.size ? (
           <Bottle level={item.amt / item.size} color={liquidColor({ ing: ingMap }, item)} />
         ) : (
           <Count value={fmt(item.amt)} unit={i.u} />
@@ -49,7 +55,7 @@ export function StockCard({ item, ingredient: i, now, readOnly = false }: { item
         </span>
         {sub && <span className={s.ing}>{sub}</span>}
         {wine && item.wine?.rating && <Hearts className={s.rating} label="Оценка" value={item.wine.rating} />}
-        <span className={s.amt}>{amount}</span>
+        {!readOnly && <span className={s.amt}>{amount}</span>}
         {fridge && readOnly && (
           <span className={cx(s.fridge, fridge.level !== 'ok' && s[fridge.level])}>
             <span aria-hidden="true">❄</span> {fridge.text}
