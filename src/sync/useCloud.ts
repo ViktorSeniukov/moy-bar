@@ -1,2 +1,2 @@
 /** Хук состояния облака (см. cloud.ts). */
-export { useCloud, initCloud, type CloudState, type CloudStatus, type BarInfo } from './cloud';
+export { useCloud, useIsGuest, initCloud, type CloudState, type CloudStatus, type BarInfo } from './cloud';

@@ -4,6 +4,7 @@ import { WINE_SCALES, formatServeTemp, liquidColor, wineTypeLabel } from '../../
 import { fmt } from '../../lib/format';
 import { useBar } from '../../store/barStore';
 import { openSheet } from '../../app/sheets';
+import { useIsGuest } from '../../sync/useCloud';
 import { Bottle, Hint, Sheet } from '../../ui';
 import { Hearts } from './Hearts';
 import s from './WineSheet.module.css';
@@ -11,6 +12,7 @@ import s from './WineSheet.module.css';
 /** «Карточка вина»: характеристики бутылки как на карточке SrceVino; оценку можно поставить прямо здесь. */
 export function WineSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const st = useBar();
+  const guest = useIsGuest();
   const item = st.stock.find((x) => x.id === id);
   if (!item) return null;
   const w = item.wine ?? {};
@@ -42,11 +44,15 @@ export function WineSheet({ id, onClose }: { id: string; onClose: () => void }) 
     <Sheet
       title={item.name}
       onClose={onClose}
-      okText="Изменить"
-      onSubmit={() => {
-        openSheet({ t: 'edit', id });
-        return false;
-      }}
+      okText={guest ? '' : 'Изменить'}
+      onSubmit={
+        guest
+          ? undefined
+          : () => {
+              openSheet({ t: 'edit', id });
+              return false;
+            }
+      }
     >
       <div className={s.card}>
         <div className={s.top}>
@@ -101,12 +107,12 @@ export function WineSheet({ id, onClose }: { id: string; onClose: () => void }) 
         <section className={s.notes}>
           <div className={s.rating}>
             <h3 className={s.bh}>Оценка</h3>
-            <Hearts label="Оценка" value={w.rating} onChange={setRating} />
+            <Hearts label="Оценка" value={w.rating} onChange={guest ? undefined : setRating} />
           </div>
           {w.notes ? <p className={s.plain}>{w.notes}</p> : <Hint className={s.noNotes}>Заметок пока нет.</Hint>}
         </section>
 
-        {empty && <Hint>Характеристики не заполнены — нажмите «Изменить», чтобы перенести их с карточки.</Hint>}
+        {empty && !guest && <Hint>Характеристики не заполнены — нажмите «Изменить», чтобы перенести их с карточки.</Hint>}
       </div>
     </Sheet>
   );

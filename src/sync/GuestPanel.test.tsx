@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { App } from '../app/App';
 import { createDemoState } from '../domain/demo';
 import { guestRecipes } from '../domain/guests';
@@ -20,20 +20,48 @@ describe('гость и «Нет доступа»', () => {
     expect(screen.queryByRole('navigation', { name: 'Разделы' })).toBeNull();
   });
 
-  it('гость: только доступные коктейли без кнопок, без вкладок и склада', () => {
+  it('гость: коктейли — только доступные и без кнопок; вкладки без «Докупить»', () => {
     useBar.getState().replaceAll(createDemoState());
-    window.location.hash = '#sklad';
+    window.location.hash = '#kokteili';
     useCloud.setState({ status: 'ready', role: 'guest', isOwner: false, email: 'g@x.com', barName: 'Бар Виктора', me: { name: 'Аня' } });
     render(<App />);
-    const st = useBar.getState();
-    const can = guestRecipes(st);
+    const can = guestRecipes(useBar.getState());
     expect(can.length).toBeGreaterThan(0);
-    expect(screen.queryByRole('navigation', { name: 'Разделы' })).toBeNull();
+    const nav = screen.getAllByRole('navigation', { name: 'Разделы' })[0];
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Склад', 'Коктейли', 'Журнал']);
     expect(screen.getAllByRole('article')).toHaveLength(can.length);
     expect(screen.queryByRole('button', { name: 'Приготовил' })).toBeNull();
     expect(screen.queryByRole('button', { name: '+ Рецепт' })).toBeNull();
-    expect(screen.queryByText('позиций в наличии')).toBeNull();
+    expect(screen.queryByText('Вы в гостях')).toBeNull();
+    expect(screen.getByText('вин на выбор')).toBeInTheDocument();
+    expect(screen.queryByText('рецептов доступно')).toBeNull();
+  });
+
+  it('гость: склад только для просмотра', () => {
+    useBar.getState().replaceAll(createDemoState());
+    window.location.hash = '#sklad';
+    useCloud.setState({ status: 'ready', role: 'guest', isOwner: false, email: 'g@x.com' });
+    render(<App />);
+    expect(screen.getAllByRole('article').length).toBe(useBar.getState().stock.length);
+    expect(screen.queryByRole('button', { name: 'Выпил' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Купил' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ Купил новое' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Изменить:/ })).toBeNull();
+  });
+
+  it('гость: «Докупить» по ссылке не открывается, а «Журнал» — только блок гостя', () => {
+    useBar.getState().replaceAll(createDemoState());
+    useCloud.setState({ status: 'ready', role: 'guest', isOwner: false, email: 'g@x.com', barName: 'Бар Виктора', me: { name: 'Аня' } });
+    window.location.hash = '#dokupit';
+    const { unmount } = render(<App />);
+    const nav = screen.getAllByRole('navigation', { name: 'Разделы' })[0];
+    expect(within(nav).getByRole('link', { name: /Коктейли/ })).toHaveAttribute('aria-current', 'page');
+    unmount();
+    window.location.hash = '#zhurnal';
+    render(<App />);
     expect(screen.getByText('Вы в гостях')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Ваше имя' })).toHaveAttribute('placeholder', 'Аня');
+    expect(screen.queryByText('За 30 дней')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Экспорт' })).toBeNull();
   });
 });

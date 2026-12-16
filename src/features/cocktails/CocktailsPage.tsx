@@ -1,6 +1,5 @@
 import { guestRecipes } from '../../domain/guests';
 import { ingredientOf, sortRecipesForList } from '../../domain/logic';
-import { GuestPanel } from '../../sync/GuestPanel';
 import { useCloud } from '../../sync/cloud';
 import { useBar } from '../../store/barStore';
 import { openSheet } from '../../app/sheets';
@@ -19,7 +18,7 @@ export function CocktailsPage() {
 
 const GUEST_FILTERS: [RecipeFilter, string][] = [['all', 'Все'], ['shot', 'Шоты']];
 
-/** Гость: только то, что можно приготовить сейчас, без кнопок; ниже — блок гостя. */
+/** Гость: только то, что можно приготовить сейчас, без кнопок. */
 function GuestCocktails() {
   const st = useBar();
   const { recipeQuery: q, filter, set } = useView();
@@ -45,7 +44,6 @@ function GuestCocktails() {
       <CardGrid className={s.list}>
         {list.length ? list.map((r) => <RecipeCard key={r.id} recipe={r} readOnly />) : <EmptyState title="Ничего не нашлось" text="Сейчас из того, что есть в баре, такое не приготовить." />}
       </CardGrid>
-      <GuestPanel />
     </>
   );
 }

@@ -1,12 +1,17 @@
 import { CocktailSheets } from '../features/cocktails';
 import { ChangesSheet, DataSheets } from '../features/journal';
 import { StockSheets } from '../features/stock';
+import { useIsGuest } from '../sync/useCloud';
 import { closeSheet, useSheet } from './sheets';
+
+/** Гость только смотрит: ему открываются лишь листы без изменений. */
+const GUEST_SHEETS = new Set(['wine', 'changes']);
 
 /** Показывает открытый лист (один на всё приложение). */
 export function SheetHost() {
   const sheet = useSheet((s) => s.sheet);
-  if (!sheet) return null;
+  const guest = useIsGuest();
+  if (!sheet || (guest && !GUEST_SHEETS.has(sheet.t))) return null;
   const p = { onClose: closeSheet };
   const k = sheet.key;
   switch (sheet.t) {

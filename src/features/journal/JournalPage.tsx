@@ -4,6 +4,7 @@ import { fmt, formatLogDate, plural } from '../../lib/format';
 import { useBar } from '../../store/barStore';
 import { openSheet } from '../../app/sheets';
 import { toast, undoLog } from '../../app/notify';
+import { GuestPanel } from '../../sync/GuestPanel';
 import { SyncCard } from '../../sync/SyncCard';
 import { useCloud } from '../../sync/useCloud';
 import { MOBILE_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
@@ -15,6 +16,12 @@ const KIND: Record<LogKind, string> = { buy: 'Купил', use: 'Выпил', mk
 
 /** Журнал действий с отменой, статистика за 30 дней, синхронизация и данные. */
 export function JournalPage() {
+  const guest = useCloud((c) => c.role === 'guest');
+  return guest ? <GuestPanel /> : <OwnerJournal />;
+}
+
+/** Журнал владельца (и локального режима). */
+function OwnerJournal() {
   const st = useBar();
   const stats = statsLast30(st, Date.now());
   const cloudReady = useCloud((c) => c.status === 'ready');

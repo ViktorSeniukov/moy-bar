@@ -4,6 +4,7 @@
  */
 import { sortRecipesForList } from './logic';
 import type { BarState, Recipe } from './types';
+import { isWine } from './wine';
 
 /** Максимальная длина имени гостя (то же ограничение — в правилах Firestore). */
 export const GUEST_NAME_MAX = 40;
@@ -49,6 +50,25 @@ export function mergeGuests(emails: unknown, docs: GuestInfo[]): GuestInfo[] {
     if (own) g.own = own;
     return g;
   });
+}
+
+/** Цифры в шапке гостя: сколько коктейлей и шотов можно приготовить сейчас и сколько разных вин в наличии. */
+export interface GuestStats {
+  /** Можно приготовить сейчас: всё, кроме шотов (коктейли, лонги и прочее). */
+  cocktails: number;
+  /** Можно приготовить сейчас: шоты. */
+  shots: number;
+  /** Разные вина в наличии (остаток > 0), одинаковые названия считаются одним вином. */
+  wines: number;
+}
+
+export function guestStats(state: BarState): GuestStats {
+  const can = guestRecipes(state);
+  const shots = can.filter((r) => r.kind === 'Шот').length;
+  const wines = new Set(
+    state.stock.filter((s) => s.amt > 0 && isWine(state, s.ing)).map((s) => s.name.trim().toLowerCase()),
+  ).size;
+  return { cocktails: can.length - shots, shots, wines };
 }
 
 /** Что видит гость в барной карте: только то, что можно приготовить из того, что есть, по алфавиту. */
