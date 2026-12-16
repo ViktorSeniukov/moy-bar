@@ -14,12 +14,29 @@ function commitHash(): string {
   }
 }
 
+// Журнал изменений: последние коммиты (хэш, дата, заголовок); разбор — src/domain/changelog.ts.
+function commitLog(): { h: string; d: string; s: string }[] {
+  try {
+    const out = execSync('git log -n 150 --abbrev=7 --format=%h%x1f%cI%x1f%s', { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+    return out
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [h, d, s] = line.split('\x1f');
+        return { h, d, s };
+      });
+  } catch {
+    return [];
+  }
+}
+
 // base './' — чтобы сборка работала и на GitHub Pages (/moy-bar/), и в превью.
 export default defineConfig({
   base: './',
   define: {
     __APP_COMMIT__: JSON.stringify(commitHash()),
     __APP_BUILT__: JSON.stringify(new Date().toISOString()),
+    __APP_CHANGELOG__: JSON.stringify(commitLog()),
   },
   plugins: [
     react(),

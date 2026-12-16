@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { entriesSince, type RawCommit } from '../domain/changelog';
+import { lsGet, lsSet } from '../lib/storage';
 
 /** Регистрация service worker (vite-plugin-pwa). Не в iframe и только по https или на localhost. */
 export function pwaAllowed(): boolean {
@@ -31,6 +33,8 @@ export interface PwaState {
   dismissed: boolean;
   /** Идёт ручная проверка. */
   checking: boolean;
+  /** Сколько изменений появилось с прошлого запуска (плашка «Приложение обновлено»). */
+  updated: number;
 }
 
 export const usePwa = create<PwaState>()(() => ({
@@ -38,11 +42,31 @@ export const usePwa = create<PwaState>()(() => ({
   available: false,
   dismissed: false,
   checking: false,
+  updated: 0,
 }));
 
 /** Версия сборки: короткий хэш коммита и время сборки (подставляются Vite). */
 export const APP_COMMIT: string = __APP_COMMIT__;
 export const APP_BUILT: string = __APP_BUILT__;
+/** Последние коммиты (новые первыми) для «Что нового». */
+export const APP_CHANGELOG: RawCommit[] = __APP_CHANGELOG__;
+
+/** Версия, которую пользователь уже видел (отдельный ключ, данные бара не трогает). */
+export const SEEN_KEY = 'homebar.seenVersion';
+
+/** Запомнить текущую версию; если она новее прошлой — посчитать, что изменилось. */
+export function noteVersion(): void {
+  const seen = lsGet(SEEN_KEY);
+  if (seen === APP_COMMIT) return;
+  lsSet(SEEN_KEY, APP_COMMIT);
+  const n = entriesSince(APP_CHANGELOG, seen).length;
+  if (n) usePwa.setState({ updated: n });
+}
+
+/** Закрыть плашку «Приложение обновлено». */
+export function dismissUpdated(): void {
+  usePwa.setState({ updated: 0 });
+}
 
 let registered = false;
 let reg: ServiceWorkerRegistration | undefined;
@@ -64,6 +88,7 @@ function onVisible(): void {
 }
 
 export function registerPwa(): void {
+  noteVersion();
   if (registered || !pwaAllowed()) return;
   registered = true;
   import('virtual:pwa-register')

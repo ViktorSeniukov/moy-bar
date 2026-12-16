@@ -1,5 +1,5 @@
 import { CocktailSheets } from '../features/cocktails';
-import { DataSheets } from '../features/journal';
+import { ChangesSheet, DataSheets } from '../features/journal';
 import { StockSheets } from '../features/stock';
 import { closeSheet, useSheet } from './sheets';
 
@@ -19,5 +19,6 @@ export function SheetHost() {
     case 'recipe': return <CocktailSheets.RecipeSheet key={k} {...p} id={sheet.id} />;
     case 'export': return <DataSheets.ExportSheet key={k} {...p} />;
     case 'import': return <DataSheets.ImportSheet key={k} {...p} />;
+    case 'changes': return <ChangesSheet key={k} {...p} />;
   }
 }

@@ -1,4 +1,5 @@
 import { toast } from '../../app/notify';
+import { openSheet } from '../../app/sheets';
 import { APP_BUILT, APP_COMMIT, applyUpdate, checkForUpdate, usePwa } from '../../sync/pwa';
 import { Button, Muted, Row } from '../../ui';
 import s from './Journal.module.css';
@@ -28,17 +29,15 @@ export function VersionInfo() {
         Версия {APP_COMMIT}
         {date && ` · ${date}`}
       </Muted>
-      {active && (
-        <Row>
-          {available ? (
-            <Button size="sm" variant="brass" onClick={applyUpdate}>Обновить</Button>
-          ) : (
-            <Button size="sm" variant="ghost" disabled={checking} onClick={() => void checkForUpdate().then((r) => toast(RESULT[r]))}>
-              {checking ? 'Проверяю…' : 'Проверить обновления'}
-            </Button>
-          )}
-        </Row>
-      )}
+      <Row>
+        <Button size="sm" variant="ghost" onClick={() => openSheet({ t: 'changes' })}>Что нового</Button>
+        {active && available && <Button size="sm" variant="brass" onClick={applyUpdate}>Обновить</Button>}
+        {active && !available && (
+          <Button size="sm" variant="ghost" disabled={checking} onClick={() => void checkForUpdate().then((r) => toast(RESULT[r]))}>
+            {checking ? 'Проверяю…' : 'Проверить обновления'}
+          </Button>
+        )}
+      </Row>
     </div>
   );
 }
