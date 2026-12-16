@@ -11,7 +11,11 @@ import {
   fridgeStatus,
   revertFridge,
   shelfKind,
-  suggestOpened,
+  autoOpenPatches,
+  canFridge,
+  canOpen,
+  looksOpened,
+  toFridgePatch,
 } from './fridge';
 import { normalizeBarState } from './logic';
 import type { BarState, StockItem } from './types';
@@ -166,12 +170,44 @@ describe('fridgeLogText / suggestOpened', () => {
     expect(fridgeLogText(item({ name: 'Rioja', keep: 4, opened: T0 }), { keep: null, opened: null })).toBe('Холодильник: Rioja — не вскрыта, срок по умолчанию');
   });
 
-  it('offers to mark opened on a partial write-off', () => {
-    expect(suggestOpened(st, item({}), 150)).toBe(true);
-    expect(suggestOpened(st, item({}), 400)).toBe(false); // допили
-    expect(suggestOpened(st, item({ opened: T0 }), 150)).toBe(false);
-    expect(suggestOpened(st, item({ ing: 'gin' }), 50)).toBe(false);
-    expect(suggestOpened(st, item({ ing: 'gin', fridge: T0 }), 50)).toBe(true);
-    expect(suggestOpened(st, item({ size: 0 }), 1)).toBe(false);
+  it('opened + fridge in one tap reads naturally', () => {
+    expect(fridgeLogText(item({ name: 'Grašac' }), { fridge: T0, opened: T0 })).toBe('В холодильник: Grašac, вскрыта');
+  });
+});
+
+describe('what can go to the fridge / be opened', () => {
+  it('fridge: beer and every kind of wine only', () => {
+    for (const ing of ['wine_red', 'wine_white', 'wine_rose', 'wine_orange', 'prosecco', 'c_port', 'c_cava', 'c_vino', 'c_beer'])
+      expect(canFridge(st, item({ ing })), ing).toBe(true);
+    for (const ing of ['gin', 'c_mez', 'c_sir', 'campari', 'verm_r', 'tonic', 'lime'])
+      expect(canFridge(st, item({ ing })), ing).toBe(false);
+    expect(canFridge(st, item({ ing: 'c_sir', name: 'Портвейн домашний' }))).toBe(true);
+  });
+
+  it('opened: wine only (not beer)', () => {
+    expect(canOpen(st, item({ ing: 'wine_white' }))).toBe(true);
+    expect(canOpen(st, item({ ing: 'c_port' }))).toBe(true);
+    expect(canOpen(st, item({ ing: 'c_beer' }))).toBe(false);
+    expect(canOpen(st, item({ ing: 'gin' }))).toBe(false);
+  });
+
+  it('beer in the fridge shows only the age, even with an old opened mark', () => {
+    expect(fridgeStatus(st, item({ ing: 'c_beer', fridge: T0, opened: T0 }), T0 + 9 * DAY)).toEqual({ text: 'в холодильнике 9 дн.', level: 'ok' });
+  });
+
+  it('looksOpened / toFridgePatch: a started wine bottle is marked opened when put in the fridge', () => {
+    expect(looksOpened(st, item({ amt: 600 }))).toBe(true);
+    expect(looksOpened(st, item({ amt: 750 }))).toBe(false);
+    expect(looksOpened(st, item({ amt: 600, opened: T0 }))).toBe(false);
+    expect(looksOpened(st, item({ ing: 'c_beer', amt: 200, size: 500 }))).toBe(false);
+    expect(toFridgePatch(st, item({ amt: 600 }), T0)).toEqual({ fridge: T0, opened: T0 });
+    expect(toFridgePatch(st, item({ amt: 750 }), T0)).toEqual({ fridge: T0 });
+  });
+
+  it('autoOpenPatches: any write-off from unopened wine', () => {
+    const stock = [item({ id: 'w' }), item({ id: 'o', opened: 1 }), item({ id: 'g', ing: 'gin' }), item({ id: 'b', ing: 'c_beer' })];
+    const ch = [{ id: 'w', d: -150 }, { id: 'w', d: -10 }, { id: 'o', d: -50 }, { id: 'g', d: -50 }, { id: 'b', d: -330 }];
+    expect(autoOpenPatches(st, stock, ch, T0)).toEqual([{ id: 'w', opened: T0 }]);
+    expect(autoOpenPatches(st, stock, [{ id: 'w', d: 750 }], T0)).toEqual([]);
   });
 });

@@ -273,3 +273,30 @@ describe('barStore: холодильник', () => {
     expect(byIng('wine_red')).toMatchObject({ name: 'Rioja', fridge: 1_800_000_000_000, keep: 7 });
   });
 });
+
+describe('barStore: автоотметка «вскрыта»', () => {
+  it('any write-off from wine marks it opened in the same undoable entry', () => {
+    const w = byIng('wine_white');
+    const id = getBar().applyDeltas([{ id: w.id, d: -150 }], 'Выпил', 'use')!;
+    expect(byIng('wine_white').opened).toEqual(expect.any(Number));
+    expect(getBar().log[0].fp).toEqual([{ id: w.id }]);
+    getBar().undo(id);
+    expect(byIng('wine_white')).toMatchObject({ amt: 750 });
+    expect(byIng('wine_white')).not.toHaveProperty('opened');
+  });
+
+  it('lowering the amount in «Изменить» also marks wine opened; spirits are not marked', () => {
+    const w = byIng('wine_white');
+    getBar().updateStockItem(w.id, { amt: 600 });
+    expect(byIng('wine_white')).toMatchObject({ amt: 600, opened: expect.any(Number) });
+    const gin = byIng('gin');
+    getBar().applyDeltas([{ id: gin.id, d: -50 }], 'Выпил', 'use');
+    expect(byIng('gin')).not.toHaveProperty('opened');
+  });
+
+  it('making a cocktail with wine marks it opened', () => {
+    const sangria = getBar().rec.find((r) => r.name === 'Сангрия')!;
+    getBar().makeRecipe(sangria.id, 1);
+    expect(byIng('wine_red').opened).toEqual(expect.any(Number));
+  });
+});

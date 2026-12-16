@@ -65,6 +65,50 @@ export function keepDays(state: Pick<BarState, 'ing'>, item: Pick<StockItem, 'in
   return item.keep ?? defaultKeepDays(state, item);
 }
 
+/** Виды вина (для отметки «вскрыта» и срока). */
+const WINE_SHELF: ShelfKind[] = ['sparkling', 'white', 'red', 'fortified'];
+
+/** Вино любого вида: раздел «Вино» или распознано по названию (игристое, портвейн и т.п.). */
+export function isWineLike(state: Pick<BarState, 'ing'>, item: Pick<StockItem, 'ing' | 'name'>): boolean {
+  if (own(state.ing, item.ing) && state.ing[item.ing].c === 'wine') return true;
+  const k = shelfKind(state, item);
+  return !!k && WINE_SHELF.includes(k);
+}
+
+/** Холодильник — только для пива и вина всех видов. */
+export function canFridge(state: Pick<BarState, 'ing'>, item: Pick<StockItem, 'ing' | 'name'>): boolean {
+  return isWineLike(state, item) || shelfKind(state, item) === 'beer';
+}
+
+/** Отметка «вскрыта» (и срок для начатой бутылки) — только для вина. */
+export function canOpen(state: Pick<BarState, 'ing'>, item: Pick<StockItem, 'ing' | 'name'>): boolean {
+  return isWineLike(state, item);
+}
+
+/** Начатая бутылка вина без отметки: остаток меньше полного объёма. */
+export function looksOpened(state: Pick<BarState, 'ing'>, item: StockItem): boolean {
+  return item.opened === undefined && canOpen(state, item) && item.size > 0 && item.amt > 0 && item.amt < item.size;
+}
+
+/**
+ * Автоотметка «вскрыта»: у вина без отметки, из которого что-то списали (Выпил, Приготовил, Изменить остаток).
+ * `applied` — фактические изменения остатков.
+ */
+export function autoOpenPatches(state: Pick<BarState, 'ing'>, stock: StockItem[], applied: { id: string; d: number }[], now: number): FridgePatch[] {
+  const out: FridgePatch[] = [];
+  for (const a of applied) {
+    if (!(a.d < 0) || out.some((p) => p.id === a.id)) continue;
+    const it = stock.find((x) => x.id === a.id);
+    if (it && it.opened === undefined && canOpen(state, it)) out.push({ id: a.id, opened: now });
+  }
+  return out;
+}
+
+/** «В холодильник» одним касанием: дата сейчас; начатое вино без отметки заодно отмечается вскрытым. */
+export function toFridgePatch(state: Pick<BarState, 'ing'>, item: StockItem, now: number): Omit<FridgePatch, 'id'> {
+  return looksOpened(state, item) ? { fridge: now, opened: now } : { fridge: now };
+}
+
 /** Сколько прошло, только целые: «меньше часа», «5 ч» (меньше суток), «3 дн.». */
 export function ageText(since: number, now: number): string {
   const ms = Math.max(0, now - since);
@@ -101,7 +145,7 @@ export function fridgeStatus(
 ): FridgeStatus | undefined {
   if (item.fridge === undefined) return undefined;
   const st: FridgeStatus = { text: fridgeText(item.fridge, now), level: 'ok' };
-  if (item.opened === undefined) return st;
+  if (item.opened === undefined || !canOpen(state, item)) return st;
   st.openedText = `вскрыта ${ageText(item.opened, now)} назад`;
   const keep = keepDays(state, item);
   if (keep === undefined || item.amt <= 0) return st;
@@ -205,12 +249,7 @@ export function fridgeLogText(item: Pick<StockItem, 'name' | 'fridge' | 'opened'
   if (p.opened !== undefined && (p.opened === null) !== (item.opened === undefined)) parts.push(p.opened === null ? 'не вскрыта' : 'вскрыта');
   if (p.keep !== undefined && (p.keep ?? undefined) !== item.keep) parts.push(p.keep === null ? 'срок по умолчанию' : `срок ${p.keep} дн.`);
   if (parts.length === 1 && parts[0] === 'убрали') return `В холодильник: ${item.name}`;
+  if (parts.join() === 'убрали,вскрыта') return `В холодильник: ${item.name}, вскрыта`;
   if (parts.length === 1 && parts[0] === 'достали') return `Из холодильника: ${item.name}`;
   return `Холодильник: ${item.name}${parts.length ? ' — ' + parts.join(', ') : ''}`;
-}
-
-/** Предложить отметить «вскрыта» при списании: бутылка ещё не вскрыта, после списания что-то останется, и для неё есть срок или она в холодильнике. */
-export function suggestOpened(state: Pick<BarState, 'ing'>, item: StockItem, use: number): boolean {
-  if (item.opened !== undefined || !item.size || !(use > 0) || item.amt - use <= 0) return false;
-  return item.fridge !== undefined || defaultKeepDays(state, item) !== undefined;
 }

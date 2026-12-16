@@ -1,4 +1,4 @@
-import { fridgeStatus } from '../../domain/fridge';
+import { canFridge, fridgeStatus, toFridgePatch } from '../../domain/fridge';
 import { stockLevel } from '../../domain/logic';
 import { liquidColor, wineSubtitle } from '../../domain/wine';
 import type { Ingredient, StockItem } from '../../domain/types';
@@ -15,8 +15,9 @@ export function StockCard({ item, ingredient: i, now }: { item: StockItem; ingre
   const fridge = fridgeStatus({ ing: ingMap }, item, now);
   const openFridge = () => openSheet({ t: 'fridge', id: item.id });
   const toFridge = () => {
-    const logId = useBar.getState().setFridge(item.id, { fridge: Date.now() });
-    if (logId) toast(`В холодильник: ${item.name}`, logId);
+    const bar = useBar.getState();
+    const logId = bar.setFridge(item.id, toFridgePatch(bar, item, Date.now()));
+    if (logId) toast(useBar.getState().log[0].txt, logId);
   };
   const level = stockLevel(item);
   const wine = i.c === 'wine';
@@ -62,7 +63,7 @@ export function StockCard({ item, ingredient: i, now }: { item: StockItem; ingre
         <Row>
           <Button size="sm" disabled={item.amt <= 0} onClick={() => openSheet({ t: 'use', id: item.id })}>Выпил</Button>
           <Button size="sm" variant="ghost" onClick={() => openSheet({ t: 'buy', id: item.id })}>Купил</Button>
-          {!fridge && (
+          {!fridge && canFridge({ ing: ingMap }, item) && (
             <Button size="sm" variant="ghost" icon aria-label={`В холодильник: ${item.name}`} title="В холодильник" onClick={toFridge}>❄</Button>
           )}
           <Button size="sm" variant="ghost" icon aria-label={`Изменить: ${item.name}`} onClick={() => openSheet({ t: 'edit', id: item.id })}>✎</Button>

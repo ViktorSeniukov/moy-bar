@@ -14,7 +14,8 @@ export const STORAGE_KEY = 'homebar.v1';
 export interface BarActions {
   /**
    * Применяет изменения и всегда пишет запись в журнал. Возвращает id записи для «Отменить» или null, если ничего не изменилось.
-   * `fx` — заодно изменить поля холодильника (например, отметить «вскрыта» при списании); отменяется той же записью.
+   * `fx` — заодно изменить поля холодильника; отменяется той же записью.
+   * Вино без отметки «вскрыта», из которого что-то списали, отмечается вскрытым автоматически (тоже в этой записи).
    */
   applyDeltas(ch: Delta[], txt: string, kind: LogKind, fx?: F.FridgePatch[]): string | null;
   /**
@@ -101,7 +102,9 @@ export const useBar = create<BarStore>()((set, get) => {
     fx: F.FridgePatch[] = [],
   ): { patch: Partial<BarState>; id: string | null } => {
     const { stock: s1, applied } = L.applyDeltas(base.stock, ch);
-    const { stock, prev } = F.applyFridge(s1, fx);
+    // вино, из которого что-то списали, само отмечается вскрытым
+    const auto = F.autoOpenPatches(base, s1, applied, Date.now()).filter((a) => !fx.some((p) => p.id === a.id && p.opened !== undefined));
+    const { stock, prev } = F.applyFridge(s1, [...fx, ...auto]);
     const e = entry(kind, txt, applied, prev);
     return { patch: { stock, log: pushLog(base.log, e) }, id: applied.length || prev.length ? e.id : null };
   };

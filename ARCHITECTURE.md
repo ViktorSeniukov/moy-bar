@@ -109,9 +109,16 @@ ageText(since, now)                                        // «меньше ч�
 fridgeStatus(state, item, now)                             // плашка: text, openedText, level ok|soon|over, note
 applyFridge(stock, patches) → { stock, prev }              // patch: undefined — не трогать, null — снять
 revertFridge(stock, prev)                                  // отмена по LogEntry.fp
-fridgeLogText(item, patch); suggestOpened(state, item, use)
+fridgeLogText(item, patch)
+canFridge(state, item)      // холодильник — только пиво и вино всех видов (раздел «Вино» или по названию)
+canOpen / isWineLike        // «вскрыта» и срок — только вино (не пиво)
+looksOpened(state, item)    // вино без отметки, остаток меньше объёма
+autoOpenPatches(state, stock, applied, now) // списали из невскрытого вина → opened = now
+toFridgePatch(state, item, now)             // ❄: fridge = now; начатое вино — ещё и opened = now
 ```
-Предупреждение — только для вскрытых бутылок в холодильнике с остатком; считается от `opened`:
+`barStore` сам добавляет `autoOpenPatches` при любом списании (Выпил, Приготовил, «Изменить» с меньшим остатком)
+в ту же запись журнала — отмена возвращает и остаток, и отметку.
+Предупреждение — только для вскрытого вина в холодильнике с остатком; считается от `opened`:
 обычный цвет → `soon` за сутки до срока → `over` после срока. Запись журнала хранит прежние значения
 в необязательном `LogEntry.fp: FridgePrev[]`, отмена возвращает их.
 
