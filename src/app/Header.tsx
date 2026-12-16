@@ -19,10 +19,7 @@ export function Header({ route }: { route: Route }) {
     <header className={s.top}>
       <div className={`wrap ${s.inner}`}>
         <div className={s.brand}>
-          <div>
-            <h1>Мой бар</h1>
-            <p>Что на полке, что из этого приготовить и что докупить</p>
-          </div>
+          <h1>Мой бар</h1>
           <SyncBadge />
         </div>
         {guest ? (
