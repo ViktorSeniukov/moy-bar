@@ -263,18 +263,22 @@ async function openBar(pref: string | null): Promise<void> {
   const { fs, db } = f;
   const em = (user.email ?? '').toLowerCase();
   const bars = fs.collection(db, 'bars');
-  let own: QuerySnapshot<DocumentData>;
-  let asGuest: QuerySnapshot<DocumentData>;
-  try {
-    [own, asGuest] = await Promise.all([
-      fs.getDocs(fs.query(bars, fs.where('owner', '==', user.uid))),
-      fs.getDocs(fs.query(bars, fs.where('guests', 'array-contains', em))),
-    ]);
-  } catch (e) {
-    if (my === eng.session) setError('Не удалось получить бары: ' + errCode(e));
+  // запросы независимы: если один отклонён (например, правила ещё старые), второй всё равно работает
+  const [ownR, guestR] = await Promise.allSettled([
+    fs.getDocs(fs.query(bars, fs.where('owner', '==', user.uid))),
+    fs.getDocs(fs.query(bars, fs.where('guests', 'array-contains', em))),
+  ]);
+  if (my !== eng.session) return;
+  if (ownR.status === 'rejected' && guestR.status === 'rejected') {
+    setError('Не удалось получить бары: ' + errCode(ownR.reason));
     return;
   }
-  if (my !== eng.session) return;
+  const empty = { docs: [] as QueryDocumentSnapshot<DocumentData>[], metadata: { fromCache: false } };
+  const own = ownR.status === 'fulfilled' ? ownR.value : empty;
+  const asGuest = guestR.status === 'fulfilled' ? guestR.value : empty;
+  if (ownR.status === 'rejected' || guestR.status === 'rejected') {
+    console.error(ownR.status === 'rejected' ? ownR.reason : (guestR as PromiseRejectedResult).reason);
+  }
   const info = (role: CloudRole) => (d: QueryDocumentSnapshot<DocumentData>): BarInfo => {
     const b = d.data() as BarDoc;
     return { id: d.id, name: b.name || 'Бар', ownerEmail: b.ownerEmail || (b.members ?? [])[0] || '', role };
