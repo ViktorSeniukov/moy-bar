@@ -128,6 +128,11 @@ useUi: { toast: { text: string; undoId?: string; key: number } | null; showToast
 `initCloud()` вызывается из main.tsx. Внутри iframe (превью claude.ai) и не по http(s) облако выключено
 (`status: 'off'`). Firebase-проект `moy-bar` уже настроен: Firestore (eur3), правила, Google-вход.
 
+Конфиг Firebase в репозитории не хранится: `firebaseConfig.ts` читает переменные `VITE_FIREBASE_*`
+(`readFirebaseConfig`). Локально — `.env.local` по образцу `.env.example`, в GitHub Actions — секреты
+репозитория с теми же именами (без них деплой падает). Если обязательных переменных нет, облако выключено
+(`status: 'off'`), приложение работает локально.
+
 Модель в Firestore:
 - `bars/{barId}`: `{ name, owner: uid, members: string[] (email в нижнем регистре), ing, shop, created }`
 - `bars/{barId}/stock/{id}`, `bars/{barId}/rec/{id}`, `bars/{barId}/log/{id}` (подписка на последние 200)
