@@ -10,7 +10,8 @@ import { Bottle, Button, Card, Count, Row, cx } from '../../ui';
 import { Hearts } from './Hearts';
 import s from './StockCard.module.css';
 
-export function StockCard({ item, ingredient: i, now }: { item: StockItem; ingredient: Ingredient; now: number }) {
+/** `readOnly` — для гостя: уровень, остаток и холодильник видны, кнопок действий нет; карточка вина открывается. */
+export function StockCard({ item, ingredient: i, now, readOnly = false }: { item: StockItem; ingredient: Ingredient; now: number; readOnly?: boolean }) {
   const ingMap = useBar((x) => x.ing);
   const fridge = fridgeStatus({ ing: ingMap }, item, now);
   const openFridge = () => openSheet({ t: 'fridge', id: item.id });
@@ -49,7 +50,13 @@ export function StockCard({ item, ingredient: i, now }: { item: StockItem; ingre
         {sub && <span className={s.ing}>{sub}</span>}
         {wine && item.wine?.rating && <Hearts className={s.rating} label="Оценка" value={item.wine.rating} />}
         <span className={s.amt}>{amount}</span>
-        {fridge && (
+        {fridge && readOnly && (
+          <span className={cx(s.fridge, fridge.level !== 'ok' && s[fridge.level])}>
+            <span aria-hidden="true">❄</span> {fridge.text}
+            {fridge.openedText && <span className={s.fridgeSub}>{fridge.openedText}{fridge.note ? ` · ${fridge.note}` : ''}</span>}
+          </span>
+        )}
+        {fridge && !readOnly && (
           <button
             type="button"
             className={cx(s.fridge, fridge.level !== 'ok' && s[fridge.level])}
@@ -60,14 +67,16 @@ export function StockCard({ item, ingredient: i, now }: { item: StockItem; ingre
             {fridge.openedText && <span className={s.fridgeSub}>{fridge.openedText}{fridge.note ? ` · ${fridge.note}` : ''}</span>}
           </button>
         )}
-        <Row>
-          <Button size="sm" disabled={item.amt <= 0} onClick={() => openSheet({ t: 'use', id: item.id })}>Выпил</Button>
-          <Button size="sm" variant="ghost" onClick={() => openSheet({ t: 'buy', id: item.id })}>Купил</Button>
-          {!fridge && canFridge({ ing: ingMap }, item) && (
-            <Button size="sm" variant="ghost" icon aria-label={`В холодильник: ${item.name}`} title="В холодильник" onClick={toFridge}>❄</Button>
-          )}
-          <Button size="sm" variant="ghost" icon aria-label={`Изменить: ${item.name}`} onClick={() => openSheet({ t: 'edit', id: item.id })}>✎</Button>
-        </Row>
+        {!readOnly && (
+          <Row>
+            <Button size="sm" disabled={item.amt <= 0} onClick={() => openSheet({ t: 'use', id: item.id })}>Выпил</Button>
+            <Button size="sm" variant="ghost" onClick={() => openSheet({ t: 'buy', id: item.id })}>Купил</Button>
+            {!fridge && canFridge({ ing: ingMap }, item) && (
+              <Button size="sm" variant="ghost" icon aria-label={`В холодильник: ${item.name}`} title="В холодильник" onClick={toFridge}>❄</Button>
+            )}
+            <Button size="sm" variant="ghost" icon aria-label={`Изменить: ${item.name}`} onClick={() => openSheet({ t: 'edit', id: item.id })}>✎</Button>
+          </Row>
+        )}
       </div>
     </Card>
   );

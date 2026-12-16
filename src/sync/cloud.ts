@@ -624,6 +624,9 @@ export function initCloud(): void {
   void start();
 }
 
+/** Открыт ли бар в роли гостя (только просмотр). */
+export const useIsGuest = (): boolean => useCloud((c) => c.role === 'guest');
+
 export const useCloud = create<CloudState>()(() => ({
   status: 'off',
   err: '',

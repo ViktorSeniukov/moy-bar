@@ -5,6 +5,7 @@ import { useBar } from '../../store/barStore';
 import { openSheet } from '../../app/sheets';
 import { useView } from '../../app/view';
 import { useNow } from '../../lib/useNow';
+import { useIsGuest } from '../../sync/useCloud';
 import { Button, CardGrid, Chip, ChipRow, DemoNote, EmptyState, GroupHeading, SearchInput, Toolbar } from '../../ui';
 import { StockCard } from './StockCard';
 
@@ -15,6 +16,7 @@ export function StockPage() {
   const onlyFridge = useView((v) => v.stockFridge);
   const setView = useView((v) => v.set);
   const now = useNow();
+  const guest = useIsGuest();
   const inFridge = st.stock.filter((s) => s.fridge !== undefined).length;
   const qq = q.trim().toLowerCase();
   const hay = (s: StockItem) => {
@@ -39,7 +41,7 @@ export function StockPage() {
     <>
       <Toolbar>
         <SearchInput placeholder="Поиск по складу" aria-label="Поиск по складу" value={q} onChange={(e) => setView({ stockQuery: e.target.value })} />
-        <Button variant="brass" onClick={() => openSheet({ t: 'new' })}>+ Купил новое</Button>
+        {!guest && <Button variant="brass" onClick={() => openSheet({ t: 'new' })}>+ Купил новое</Button>}
       </Toolbar>
       {(inFridge > 0 || onlyFridge) && (
         <ChipRow label="Фильтр склада">
@@ -47,20 +49,20 @@ export function StockPage() {
           <Chip pressed={onlyFridge} onClick={() => setView({ stockFridge: true })}>❄ В холодильнике · {inFridge}</Chip>
         </ChipRow>
       )}
-      <DemoNote show={!st.log.length} />
+      <DemoNote show={!guest && !st.log.length} />
       {groups.length ? (
         groups.map((g) => (
           <section key={g.c} aria-label={CATEGORIES[g.c]}>
             <GroupHeading>{CATEGORIES[g.c]}</GroupHeading>
             <CardGrid>
               {g.list.map((s) => (
-                <StockCard key={s.id} item={s} ingredient={ingredientOf(st, s.ing)} now={now} />
+                <StockCard key={s.id} item={s} ingredient={ingredientOf(st, s.ing)} now={now} readOnly={guest} />
               ))}
             </CardGrid>
           </section>
         ))
       ) : (
-        <EmptyState title="Пусто" text={onlyFridge && !qq ? 'В холодильнике ничего нет — отметьте бутылку кнопкой ❄ на карточке.' : qq ? 'Ничего не нашлось.' : 'Добавьте первую бутылку кнопкой «Купил новое».'} />
+        <EmptyState title="Пусто" text={onlyFridge && !qq ? (guest ? 'В холодильнике ничего нет.' : 'В холодильнике ничего нет — отметьте бутылку кнопкой ❄ на карточке.') : qq ? 'Ничего не нашлось.' : guest ? 'Склад пуст.' : 'Добавьте первую бутылку кнопкой «Купил новое».'} />
       )}
     </>
   );

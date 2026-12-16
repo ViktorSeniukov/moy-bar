@@ -27,6 +27,10 @@ export function Header({ route }: { route: Route }) {
         {guest ? (
           <div className={s.stats}>
             <div className={s.stat}>
+              <b>{inStock}</b>
+              <span>позиций в наличии</span>
+            </div>
+            <div className={s.stat}>
               <b>{guestRecipes(st).length}</b>
               <span>можно приготовить</span>
             </div>
@@ -50,7 +54,7 @@ export function Header({ route }: { route: Route }) {
             </div>
           </div>
         )}
-        {!guest && <Tabs route={route} variant="desk" />}
+        <Tabs route={route} variant="desk" guest={guest} />
       </div>
     </header>
   );
