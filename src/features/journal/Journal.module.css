@@ -19,3 +19,13 @@
 .feat { color: var(--ok); }
 .fix { color: var(--warn); }
 .perf { color: var(--g2); }
+.acc > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 44px; cursor: pointer; list-style: none; font-weight: 600;
+}
+.acc > summary::-webkit-details-marker { display: none; }
+.toggle::after { content: 'Показать'; font-size: 14px; color: var(--g2); }
+.toggle::before { content: '▾'; display: inline-block; margin-right: 6px; color: var(--g2); transition: transform .15s; }
+.acc[open] .toggle::after { content: 'Скрыть'; }
+.acc[open] .toggle::before { transform: rotate(180deg); }
+.entries { margin-top: 6px; border-top: 1px solid var(--line); }

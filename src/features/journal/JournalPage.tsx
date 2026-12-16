@@ -1,6 +1,6 @@
 import { statsLast30 } from '../../domain/logic';
 import type { LogKind } from '../../domain/types';
-import { fmt, formatLogDate } from '../../lib/format';
+import { fmt, formatLogDate, plural } from '../../lib/format';
 import { useBar } from '../../store/barStore';
 import { openSheet } from '../../app/sheets';
 import { toast, undoLog } from '../../app/notify';
@@ -23,20 +23,30 @@ export function JournalPage() {
         <GroupHeading first>Журнал</GroupHeading>
         <Card>
           {st.log.length ? (
-            st.log.map((e) => (
-              <ListRow key={e.id} className={cx(e.u && s.undone)}>
+            <details className={s.acc}>
+              <summary>
                 <span>
-                  <span className={s.t}>{formatLogDate(e.t)} · {KIND[e.k] ?? ''}</span>
-                  <br />
-                  <span className={s.x}>{e.txt}</span>
+                  {st.log.length} {plural(st.log.length, ['запись', 'записи', 'записей'])}
                 </span>
-                {e.u ? (
-                  <Muted small>отменено</Muted>
-                ) : e.ch.length ? (
-                  <Button size="sm" variant="ghost" onClick={() => undoLog(e.id)}>Отменить</Button>
-                ) : null}
-              </ListRow>
-            ))
+                <span className={s.toggle} aria-hidden="true" />
+              </summary>
+              <div className={s.entries}>
+                {st.log.map((e) => (
+                  <ListRow key={e.id} className={cx(e.u && s.undone)}>
+                    <span>
+                      <span className={s.t}>{formatLogDate(e.t)} · {KIND[e.k] ?? ''}</span>
+                      <br />
+                      <span className={s.x}>{e.txt}</span>
+                    </span>
+                    {e.u ? (
+                      <Muted small>отменено</Muted>
+                    ) : e.ch.length ? (
+                      <Button size="sm" variant="ghost" onClick={() => undoLog(e.id)}>Отменить</Button>
+                    ) : null}
+                  </ListRow>
+                ))}
+              </div>
+            </details>
           ) : (
             <Muted as="p" className={s.flat}>Здесь появятся покупки, выпитое и приготовленные коктейли. Любое действие можно отменить.</Muted>
           )}
