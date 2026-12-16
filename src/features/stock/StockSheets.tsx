@@ -28,12 +28,15 @@ export function UseSheet({ id, onClose }: SheetBase & { id: string }) {
   const u = item ? ingredientOf(st, item.ing).u : 'мл';
   const ml = u === 'мл';
   const wine = !!item && isWine(st, item.ing);
-  const [v, setV] = useState(wine ? String(WINE_GLASS) : ml ? '50' : '1');
+  const g = u === 'г';
+  const [v, setV] = useState(wine ? String(WINE_GLASS) : ml ? '50' : g ? '150' : '1');
   if (!item) return null;
   const presets: Preset[] = wine
     ? [{ value: WINE_GLASS, label: 'Бокал' }, { value: 100, label: '100' }, { value: 50, label: '50' }, { value: item.amt, label: 'Всё' }]
     : ml
     ? [{ value: 25, label: '25' }, { value: 40, label: '40' }, { value: 50, label: '50' }, { value: 100, label: '100' }, { value: item.amt, label: 'Всё' }]
+    : g
+    ? [100, 150, 200, 500].map((x) => ({ value: x, label: String(x) })).concat({ value: item.amt, label: 'Всё' })
     : [{ value: 0.25, label: '¼' }, { value: 0.5, label: '½' }, { value: 1, label: '1' }, { value: item.amt, label: 'Всё' }];
   const submit = () => {
     const n = parseNum(v);
@@ -59,10 +62,13 @@ export function BuySheet({ id, onClose }: SheetBase & { id: string }) {
   const u = item ? ingredientOf(st, item.ing).u : 'мл';
   const ml = u === 'мл';
   const bottle = item?.size || (item && isWine(st, item.ing) ? WINE_BOTTLE : 700);
-  const [v, setV] = useState(String(ml ? bottle : 1));
+  const g = u === 'г';
+  const [v, setV] = useState(String(ml ? bottle : g ? 1000 : 1));
   if (!item) return null;
   const presets: Preset[] = ml
     ? [{ value: bottle, label: '+1 бутылка' }, { value: bottle * 2, label: '+2 бутылки' }, { value: 100, label: '100' }, { value: 500, label: '500' }]
+    : g
+    ? [{ value: 1000, label: '+1 кг' }, { value: 2000, label: '+2 кг' }, { value: 500, label: '500' }, { value: 200, label: '200' }]
     : [1, 3, 5, 10].map((x) => ({ value: x, label: String(x) }));
   const submit = () => {
     const n = parseNum(v);

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createDemoState, createWipedState } from '../domain/demo';
 import * as F from '../domain/fridge';
+import { addIce } from '../domain/ice';
 import * as L from '../domain/logic';
 import type { BarState, Delta, FridgePrev, Ingredient, IngKey, LogEntry, LogKind, Recipe, StockItem, WineInfo } from '../domain/types';
 import { cleanWineInfo, isWine } from '../domain/wine';
@@ -53,6 +54,8 @@ export interface BarActions {
   removeFromShop(key: IngKey): void;
   /** Полная замена (импорт, облако). */
   replaceAll(s: BarState): void;
+  /** Одноразовая миграция под лёд (R6): лёд в справочник и в рецепты, где он упомянут. Без записи в журнал. */
+  migrateIce(): void;
   resetDemo(): void;
   /** Склад пуст, демо-рецепты и справочник остаются. */
   wipeStock(): void;
@@ -228,6 +231,11 @@ export const useBar = create<BarStore>()((set, get) => {
 
     replaceAll(next) {
       const n = L.normalizeBarState(next);
+      if (n) set(pickState(n));
+    },
+
+    migrateIce() {
+      const n = addIce(pickState(get()));
       if (n) set(pickState(n));
     },
 

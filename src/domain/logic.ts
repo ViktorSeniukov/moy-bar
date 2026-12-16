@@ -2,6 +2,7 @@ import { fmt, r3 } from '../lib/format';
 import { DEFAULT_INGREDIENTS } from './seed';
 import type { BarState, Delta, Ingredient, IngredientMap, IngKey, LogEntry, Recipe, StockItem } from './types';
 import { cleanFridgeFields } from './fridge';
+import { addIce } from './ice';
 import { WINE_KINDS, cleanWineInfo } from './wine';
 
 const EPS = 1e-9;
@@ -256,10 +257,15 @@ export function normalizeBarState(x: unknown): BarState | null {
   };
 }
 
-/** Разбор JSON резервной копии; null, если не JSON или не тот формат. */
+/**
+ * Разбор полного состояния (localStorage, резервная копия JSON); null, если не JSON или не тот формат.
+ * Данные здесь целиком, поэтому заодно — одноразовая миграция под лёд (addIce). В облаке её делает cloud.ts,
+ * когда бар загружен полностью: normalizeBarState видит и частичные данные, туда миграцию класть нельзя.
+ */
 export function parseBarState(json: string): BarState | null {
   try {
-    return normalizeBarState(JSON.parse(json));
+    const s = normalizeBarState(JSON.parse(json));
+    return s && (addIce(s) ?? s);
   } catch {
     return null;
   }
