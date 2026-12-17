@@ -28,6 +28,7 @@ PWA домашнего бара: склад, барная карта со све
 1. **Ветка от свежего `main`** — одна фича или исправление на одну ветку:
    `feat/<кратко>`, `fix/<кратко>`, `docs/…`, `refactor/…`, `chore/…`. Сначала `git fetch` и проверка, что `main` актуален.
 2. **Код и тесты** в ветке. Перед каждым коммитом проходят typecheck, lint, test, build.
+   Перед открытием PR — самопроверка скиллом `/react-review` (`.claude/skills/react-review`).
 3. **Pull request**: запушить ветку и открыть PR в `main` через REST API
    (`gh api repos/ViktorSeniukov/moy-bar/pulls -f title=… -f head=<ветка> -f base=main -f body=…`).
    Заголовок PR — по Conventional Commits (он станет коммитом в `main`), в описании: что и зачем, как проверить.
