@@ -47,6 +47,32 @@ const ICONS: Record<Kind, ReactNode> = {
       <path d="M15 20c-1 3-1 6 0 9" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" opacity=".45" />
     </>
   ),
+  pineapple: (
+    <>
+      <path d="M24 18c-2-5-6-8-10-9 3 3 4 6 5 9M24 18c0-6 0-10 0-14 2 4 2 9 1 14M24 18c2-5 6-8 10-9-3 3-4 6-5 9" fill="#5ea660" stroke="var(--gl)" strokeWidth="1.2" strokeLinejoin="round" />
+      <ellipse cx="24" cy="31" rx="10" ry="13" fill="#e2b13c" stroke="var(--gl)" strokeWidth="1.5" />
+      <clipPath id="pnClip">
+        <ellipse cx="24" cy="31" rx="10" ry="13" />
+      </clipPath>
+      <g clipPath="url(#pnClip)" stroke="#b07f1f" strokeWidth="1.1" opacity=".8">
+        {[-12, -6, 0, 6, 12, 18].map((d) => (
+          <line key={`a${d}`} x1={6 + d} y1={18} x2={30 + d} y2={44} />
+        ))}
+        {[-12, -6, 0, 6, 12, 18].map((d) => (
+          <line key={`b${d}`} x1={42 - d} y1={18} x2={18 - d} y2={44} />
+        ))}
+      </g>
+    </>
+  ),
+  capsule: (
+    <g transform="translate(24 25) scale(1.3) translate(-24 -27)">
+      <ellipse cx="24" cy="34" rx="15" ry="4.5" fill="#8a8f96" stroke="var(--gl)" strokeWidth="1.5" />
+      <path d="M12 33c0-8 4-17 12-17s12 9 12 17c-3 2-7 3-12 3s-9-1-12-3Z" fill="#b5452f" stroke="var(--gl)" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M15 30c3 1.5 6 2 9 2s6-.5 9-2" fill="none" stroke="#fff" strokeWidth="1" opacity=".4" />
+      <path d="M17 27c0-4 2-7 4-8" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" opacity=".45" />
+      <ellipse cx="24" cy="17" rx="3.5" ry="1.2" fill="#7e2f20" />
+    </g>
+  ),
   syrup: (
     <>
       <path d="M20 4h6v4h5v4h-3v4c5 1 8 5 8 10v14a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V26c0-5 3-9 8-10Z" {...O} />

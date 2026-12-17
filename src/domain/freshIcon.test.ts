@@ -16,6 +16,8 @@ const ing: IngredientMap = {
   c_9: { n: 'Грейпфрут', u: 'шт', c: 'fresh' },
   c_10: { n: 'Оливки', u: 'шт', c: 'fresh' },
   c_11: { n: 'Колотый лед', u: 'г', c: 'fresh' },
+  c_12: { n: 'Капсулы Nespresso', u: 'шт', c: 'fresh' },
+  c_13: { n: 'Консервированный ананас', u: 'г', c: 'fresh' },
 };
 const icon = (key: string, name = '') => freshIconOf({ ing }, { ing: key, name });
 
@@ -23,7 +25,7 @@ describe('freshIconOf', () => {
   it('built-in ingredients by key', () => {
     const cases: [string, FreshIcon][] = [
       ['lemon', 'lemon'], ['lime', 'lime'], ['orange', 'orange'], ['syrup', 'syrup'], ['mint', 'herb'], ['ice', 'ice'],
-      ['sugar', 'sugar'], ['egg', 'egg'], ['berries', 'berry'], ['pineapple', 'fruit'], ['cinnamon', 'spice'],
+      ['sugar', 'sugar'], ['egg', 'egg'], ['berries', 'berry'], ['pineapple', 'pineapple'], ['cinnamon', 'spice'], ['espresso', 'capsule'], ['apple', 'fruit'],
     ];
     for (const [k, want] of cases) expect(icon(k), k).toBe(want);
   });
@@ -39,6 +41,8 @@ describe('freshIconOf', () => {
     expect(icon('c_8')).toBe('sugar');
     expect(icon('c_9')).toBe('orange');
     expect(icon('c_11')).toBe('ice');
+    expect(icon('c_12')).toBe('capsule');
+    expect(icon('c_13')).toBe('pineapple');
   });
 
   it('falls back to the item name, then to a jar', () => {
@@ -51,7 +55,7 @@ describe('freshIconOf', () => {
   it('every icon kind except bitters is present in the demo fresh section', () => {
     const d = createDemoState();
     const kinds = new Set(d.stock.filter((s) => d.ing[s.ing]?.c === 'fresh').map((s) => freshIconOf(d, s)));
-    for (const k of ['lemon', 'lime', 'orange', 'berry', 'fruit', 'syrup', 'sugar', 'ice', 'egg', 'herb', 'spice', 'jar'] as FreshIcon[]) {
+    for (const k of ['lemon', 'lime', 'orange', 'berry', 'fruit', 'pineapple', 'capsule', 'syrup', 'sugar', 'ice', 'egg', 'herb', 'spice', 'jar'] as FreshIcon[]) {
       expect(kinds.has(k), k).toBe(true);
     }
   });

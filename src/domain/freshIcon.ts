@@ -7,6 +7,8 @@ export type FreshIcon =
   | 'orange'
   | 'berry'
   | 'fruit'
+  | 'pineapple'
+  | 'capsule'
   | 'syrup'
   | 'bitters'
   | 'sugar'
@@ -23,6 +25,8 @@ export const FRESH_ICON_NAMES: Record<FreshIcon, string> = {
   orange: 'Апельсин',
   berry: 'Ягоды',
   fruit: 'Фрукт',
+  pineapple: 'Ананас',
+  capsule: 'Кофейная капсула',
   syrup: 'Сироп',
   bitters: 'Биттер',
   sugar: 'Сахар',
@@ -44,7 +48,9 @@ const BY_KEY: Readonly<Record<IngKey, FreshIcon>> = {
   sugar: 'sugar',
   egg: 'egg',
   berries: 'berry',
-  pineapple: 'fruit',
+  pineapple: 'pineapple',
+  apple: 'fruit',
+  espresso: 'capsule',
   cinnamon: 'spice',
 };
 
@@ -57,11 +63,13 @@ const BY_NAME: ReadonlyArray<[RegExp, FreshIcon]> = [
   [/яйц|яйко|белок|желток|egg|аквафаб/, 'egg'],
   [/мят|базилик|розмарин|тимьян|шалфей|кинз|трав|mint|basil|rosemary|thyme/, 'herb'],
   [/кориц|гвоздик|бадьян|анис|кардамон|перец|мускат|ваниль|соль|spice|cinnamon|clove/, 'spice'],
+  [/капсул|эспрессо|кофе|espresso|coffee|nespresso/, 'capsule'],
   [/лайм|lime/, 'lime'],
   [/лимон|lemon/, 'lemon'],
   [/апельсин|грейпфрут|мандарин|цитрус|orange|grapefruit/, 'orange'],
+  [/ананас|pineapple/, 'pineapple'],
   [/ягод|малин|клубник|черник|ежевик|смородин|вишн|клюкв|berr/, 'berry'],
-  [/фрукт|яблок|груш|ананас|персик|абрикос|банан|манго|маракуй|киви|арбуз|дын|виноград|огур|fruit|apple|pear|pineapple|peach|banana|mango/, 'fruit'],
+  [/фрукт|яблок|груш|персик|абрикос|банан|манго|маракуй|киви|арбуз|дын|виноград|огур|fruit|apple|pear|peach|banana|mango/, 'fruit'],
 ];
 
 /**
