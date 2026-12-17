@@ -49,6 +49,7 @@ describe('freshIconOf', () => {
     expect(icon('cream', 'Клубника замороженная')).toBe('berry');
     expect(icon('c_10', 'Оливки Kalamata')).toBe('jar');
     expect(icon('cream', 'Сливки 33%')).toBe('jar');
+    expect(icon('unknown_key', '')).toBe('jar');
   });
 
   it('мёд, соль и лёд — по границам слова', () => {
@@ -62,7 +63,6 @@ describe('freshIconOf', () => {
     expect(icon('cream', 'Лед, кубики')).toBe('ice');
     expect(icon('cream', 'Лед-кубики')).toBe('ice');
     expect(icon('cream', 'Леденцы')).toBe('jar');
-    expect(icon('unknown_key', '')).toBe('jar');
   });
 
   it('в демо в разделе «Фрукты, сиропы и прочее» есть все виды, кроме биттера', () => {

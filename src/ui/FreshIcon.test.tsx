@@ -1,10 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { render } from '@testing-library/react';
 import { FreshIcon } from './FreshIcon';
 
 describe('FreshIcon', () => {
-  afterEach(cleanup);
-
   it('у каждого ананаса своя обрезка: id clipPath разные, сетка ссылается на свой', () => {
     const { container } = render(
       <>
