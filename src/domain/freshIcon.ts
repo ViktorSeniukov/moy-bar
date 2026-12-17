@@ -1,0 +1,77 @@
+import type { BarState, IngKey, StockItem } from './types';
+
+/** Картинка позиции в разделе «Фрукты, сиропы и прочее» — вместо бутылки и счётчика. */
+export type FreshIcon =
+  | 'lemon'
+  | 'lime'
+  | 'orange'
+  | 'berry'
+  | 'fruit'
+  | 'syrup'
+  | 'bitters'
+  | 'sugar'
+  | 'ice'
+  | 'egg'
+  | 'herb'
+  | 'spice'
+  | 'jar';
+
+/** Подписи картинок (для подсказки и читалок). */
+export const FRESH_ICON_NAMES: Record<FreshIcon, string> = {
+  lemon: 'Лимон',
+  lime: 'Лайм',
+  orange: 'Апельсин',
+  berry: 'Ягоды',
+  fruit: 'Фрукт',
+  syrup: 'Сироп',
+  bitters: 'Биттер',
+  sugar: 'Сахар',
+  ice: 'Лёд',
+  egg: 'Яйцо',
+  herb: 'Травы',
+  spice: 'Специи',
+  jar: 'Банка',
+};
+
+/** Встроенные ингредиенты с известной картинкой. */
+const BY_KEY: Readonly<Record<IngKey, FreshIcon>> = {
+  lemon: 'lemon',
+  lime: 'lime',
+  orange: 'orange',
+  syrup: 'syrup',
+  mint: 'herb',
+  ice: 'ice',
+  sugar: 'sugar',
+  egg: 'egg',
+  berries: 'berry',
+  pineapple: 'fruit',
+  cinnamon: 'spice',
+};
+
+/** Порядок важен: более конкретное — раньше («лаймовый сироп» — сироп, «апельсиновый биттер» — биттер). */
+const BY_NAME: ReadonlyArray<[RegExp, FreshIcon]> = [
+  [/биттер|bitter|ангостур/, 'bitters'],
+  [/сироп|syrup|гренадин|оршад|мёд|медов|агав/, 'syrup'],
+  [/сахар|sugar|рафинад/, 'sugar'],
+  [/лёд|(^|\s)лед(\s|$)|льд|\bice\b/, 'ice'],
+  [/яйц|яйко|белок|желток|egg|аквафаб/, 'egg'],
+  [/мят|базилик|розмарин|тимьян|шалфей|кинз|трав|mint|basil|rosemary|thyme/, 'herb'],
+  [/кориц|гвоздик|бадьян|анис|кардамон|перец|мускат|ваниль|соль|spice|cinnamon|clove/, 'spice'],
+  [/лайм|lime/, 'lime'],
+  [/лимон|lemon/, 'lemon'],
+  [/апельсин|грейпфрут|мандарин|цитрус|orange|grapefruit/, 'orange'],
+  [/ягод|малин|клубник|черник|ежевик|смородин|вишн|клюкв|berr/, 'berry'],
+  [/фрукт|яблок|груш|ананас|персик|абрикос|банан|манго|маракуй|киви|арбуз|дын|виноград|огур|fruit|apple|pear|pineapple|peach|banana|mango/, 'fruit'],
+];
+
+/**
+ * Какую картинку показать для позиции: сначала по встроенному ингредиенту,
+ * потом по названию ингредиента и позиции; ничего не подошло — общая банка.
+ */
+export function freshIconOf(state: Pick<BarState, 'ing'>, item: Pick<StockItem, 'ing' | 'name'>): FreshIcon {
+  const byKey = BY_KEY[item.ing];
+  if (byKey) return byKey;
+  const text = `${state.ing[item.ing]?.n ?? ''} ${item.name}`.toLowerCase();
+  for (const [re, icon] of BY_NAME) if (re.test(text)) return icon;
+  return 'jar';
+}

@@ -1,3 +1,4 @@
+import { FRESH_ICON_NAMES, freshIconOf } from '../../domain/freshIcon';
 import { canFridge, fridgeStatus, toFridgePatch } from '../../domain/fridge';
 import { GLASS_NAMES, glassOf } from '../../domain/glass';
 import { stockLevel } from '../../domain/logic';
@@ -7,7 +8,7 @@ import { fmt } from '../../lib/format';
 import { openSheet } from '../../app/sheets';
 import { toast } from '../../app/notify';
 import { useBar } from '../../store/barStore';
-import { Bottle, Button, Card, Count, Glass, Row, cx } from '../../ui';
+import { Bottle, Button, Card, Count, FreshIcon, Glass, Row, cx } from '../../ui';
 import { Hearts } from './Hearts';
 import s from './StockCard.module.css';
 
@@ -24,6 +25,7 @@ export function StockCard({ item, ingredient: i, now, readOnly = false }: { item
   const level = readOnly ? 'ok' : stockLevel(item);
   const glass = readOnly ? glassOf({ ing: ingMap }, item) : null;
   const wine = i.c === 'wine';
+  const fresh = i.c === 'fresh' ? freshIconOf({ ing: ingMap }, item) : null;
   const sub = wine ? wineSubtitle(item.wine) : '';
   const amount =
     item.amt <= 0 ? 'Закончилось' : `${fmt(item.amt)}${item.size ? ' из ' + fmt(item.size) : ''} ${i.u}`;
@@ -34,6 +36,10 @@ export function StockCard({ item, ingredient: i, now, readOnly = false }: { item
         {glass ? (
           <span role="img" aria-label={GLASS_NAMES[glass]} title={GLASS_NAMES[glass]}>
             <Glass kind={glass} color={liquidColor({ ing: ingMap }, item)} />
+          </span>
+        ) : fresh ? (
+          <span role="img" aria-label={FRESH_ICON_NAMES[fresh]} title={FRESH_ICON_NAMES[fresh]}>
+            <FreshIcon kind={fresh} />
           </span>
         ) : item.size ? (
           <Bottle level={item.amt / item.size} color={liquidColor({ ing: ingMap }, item)} />

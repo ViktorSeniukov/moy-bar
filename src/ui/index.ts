@@ -7,6 +7,7 @@ export { EmptyState } from './EmptyState';
 export { Card, CardTitle } from './Card';
 export { Bottle, Count } from './Bottle';
 export { Glass } from './Glass';
+export { FreshIcon } from './FreshIcon';
 export { Sheet } from './Sheet';
 export { Toast } from './Toast';
 export { IngredientSelect, NEW_ING } from './IngredientSelect';

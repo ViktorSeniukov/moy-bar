@@ -55,7 +55,7 @@ describe('barStore', () => {
 
   it('addStockItem forces size 0 for non-мл and defaults the name', () => {
     getBar().addStockItem({ name: ' ', ing: 'mint', amt: 5, size: 300 });
-    expect(byIng('mint')).toMatchObject({ name: 'Мята (веточки)', size: 0, amt: 5 });
+    expect(getBar().stock.find((s) => s.ing === 'mint' && s.name === 'Мята (веточки)')).toMatchObject({ size: 0, amt: 5 });
   });
 
   it('updateStockItem logs amount change as ed', () => {
