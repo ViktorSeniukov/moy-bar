@@ -22,7 +22,7 @@ const ing: IngredientMap = {
 const icon = (key: string, name = '') => freshIconOf({ ing }, { ing: key, name });
 
 describe('freshIconOf', () => {
-  it('built-in ingredients by key', () => {
+  it('встроенные ингредиенты — по ключу', () => {
     const cases: [string, FreshIcon][] = [
       ['lemon', 'lemon'], ['lime', 'lime'], ['orange', 'orange'], ['syrup', 'syrup'], ['mint', 'herb'], ['ice', 'ice'],
       ['sugar', 'sugar'], ['egg', 'egg'], ['berries', 'berry'], ['pineapple', 'pineapple'], ['cinnamon', 'spice'], ['espresso', 'capsule'], ['apple', 'fruit'],
@@ -30,7 +30,7 @@ describe('freshIconOf', () => {
     for (const [k, want] of cases) expect(icon(k), k).toBe(want);
   });
 
-  it('custom ingredients by name, specific before general', () => {
+  it('свои ингредиенты — по названию, конкретное раньше общего', () => {
     expect(icon('c_1')).toBe('berry');
     expect(icon('c_2')).toBe('bitters');
     expect(icon('c_3')).toBe('syrup');
@@ -45,14 +45,27 @@ describe('freshIconOf', () => {
     expect(icon('c_13')).toBe('pineapple');
   });
 
-  it('falls back to the item name, then to a jar', () => {
+  it('иначе — по названию позиции, ничего не подошло — банка', () => {
     expect(icon('cream', 'Клубника замороженная')).toBe('berry');
     expect(icon('c_10', 'Оливки Kalamata')).toBe('jar');
     expect(icon('cream', 'Сливки 33%')).toBe('jar');
     expect(icon('unknown_key', '')).toBe('jar');
   });
 
-  it('every icon kind except bitters is present in the demo fresh section', () => {
+  it('мёд, соль и лёд — по границам слова', () => {
+    expect(icon('cream', 'Мед липовый')).toBe('syrup');
+    expect(icon('cream', 'Мёд')).toBe('syrup');
+    expect(icon('cream', 'Медовый сироп')).toBe('syrup');
+    expect(icon('cream', 'Морская соль')).toBe('spice');
+    expect(icon('cream', 'Фасоль')).toBe('jar');
+    expect(icon('cream', 'Медведь')).toBe('jar');
+    expect(icon('cream', 'Комедовый')).toBe('jar');
+    expect(icon('cream', 'Лед, кубики')).toBe('ice');
+    expect(icon('cream', 'Лед-кубики')).toBe('ice');
+    expect(icon('cream', 'Леденцы')).toBe('jar');
+  });
+
+  it('в демо в разделе «Фрукты, сиропы и прочее» есть все виды, кроме биттера', () => {
     const d = createDemoState();
     const kinds = new Set(d.stock.filter((s) => d.ing[s.ing]?.c === 'fresh').map((s) => freshIconOf(d, s)));
     for (const k of ['lemon', 'lime', 'orange', 'berry', 'fruit', 'pineapple', 'capsule', 'syrup', 'sugar', 'ice', 'egg', 'herb', 'spice', 'jar'] as FreshIcon[]) {

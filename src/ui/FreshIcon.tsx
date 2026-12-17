@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { FreshIcon as Kind } from '../domain/freshIcon';
 import s from './Bottle.module.css';
 
@@ -20,6 +20,28 @@ function Citrus({ peel, flesh }: { peel: string; flesh: string }) {
       <circle cx="24" cy="24" r="14.5" fill={flesh} />
       {seg}
       <circle cx="24" cy="24" r="2" fill="#fff" opacity=".8" />
+    </>
+  );
+}
+
+/** Ананас: сетка чешуек обрезана по плоду; id обрезки уникален для каждого экземпляра. */
+function Pineapple() {
+  const clip = 'pn' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  return (
+    <>
+      <path d="M24 18c-2-5-6-8-10-9 3 3 4 6 5 9M24 18c0-6 0-10 0-14 2 4 2 9 1 14M24 18c2-5 6-8 10-9-3 3-4 6-5 9" fill="#5ea660" stroke="var(--gl)" strokeWidth="1.2" strokeLinejoin="round" />
+      <ellipse cx="24" cy="31" rx="10" ry="13" fill="#e2b13c" stroke="var(--gl)" strokeWidth="1.5" />
+      <clipPath id={clip}>
+        <ellipse cx="24" cy="31" rx="10" ry="13" />
+      </clipPath>
+      <g clipPath={`url(#${clip})`} stroke="#b07f1f" strokeWidth="1.1" opacity=".8">
+        {[-12, -6, 0, 6, 12, 18].map((d) => (
+          <line key={`a${d}`} x1={6 + d} y1={18} x2={30 + d} y2={44} />
+        ))}
+        {[-12, -6, 0, 6, 12, 18].map((d) => (
+          <line key={`b${d}`} x1={42 - d} y1={18} x2={18 - d} y2={44} />
+        ))}
+      </g>
     </>
   );
 }
@@ -47,23 +69,7 @@ const ICONS: Record<Kind, ReactNode> = {
       <path d="M15 20c-1 3-1 6 0 9" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" opacity=".45" />
     </>
   ),
-  pineapple: (
-    <>
-      <path d="M24 18c-2-5-6-8-10-9 3 3 4 6 5 9M24 18c0-6 0-10 0-14 2 4 2 9 1 14M24 18c2-5 6-8 10-9-3 3-4 6-5 9" fill="#5ea660" stroke="var(--gl)" strokeWidth="1.2" strokeLinejoin="round" />
-      <ellipse cx="24" cy="31" rx="10" ry="13" fill="#e2b13c" stroke="var(--gl)" strokeWidth="1.5" />
-      <clipPath id="pnClip">
-        <ellipse cx="24" cy="31" rx="10" ry="13" />
-      </clipPath>
-      <g clipPath="url(#pnClip)" stroke="#b07f1f" strokeWidth="1.1" opacity=".8">
-        {[-12, -6, 0, 6, 12, 18].map((d) => (
-          <line key={`a${d}`} x1={6 + d} y1={18} x2={30 + d} y2={44} />
-        ))}
-        {[-12, -6, 0, 6, 12, 18].map((d) => (
-          <line key={`b${d}`} x1={42 - d} y1={18} x2={18 - d} y2={44} />
-        ))}
-      </g>
-    </>
-  ),
+  pineapple: <Pineapple />,
   capsule: (
     <g transform="translate(24 25) scale(1.3) translate(-24 -27)">
       <ellipse cx="24" cy="34" rx="15" ry="4.5" fill="#8a8f96" stroke="var(--gl)" strokeWidth="1.5" />

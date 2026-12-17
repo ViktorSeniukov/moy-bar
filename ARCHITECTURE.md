@@ -17,6 +17,7 @@ src/
     wine.ts        раздел «Вино»: виды, подписи, cleanWineInfo и помощники карточки вина
     fridge.ts      холодильник: «в холодильнике N ч/дн.», «вскрыта», сроки для начатых бутылок
     glass.ts       склад гостя: бокал по напитку (glassOf), что показывать (guestStock)
+    freshIcon.ts   раздел «Фрукты, сиропы и прочее»: картинка позиции (freshIconOf)
     ice.ts         лёд (R6): ингредиент `ice` в граммах, порция по виду рецепта, одноразовая миграция addIce
     changelog.ts   «Что нового»: разбор коммитов по Conventional Commits
     demo.ts        createDemoState(), createEmptyStock()
@@ -36,7 +37,7 @@ src/
     SyncCard.tsx   блок «Синхронизация» в журнале
     SyncBadge.tsx  статус облака справа от названия: при синхронизации только зелёная точка, иначе точка и текст
     pwa.ts         service worker: регистрация, проверка обновлений, usePwa, версия сборки
-  ui/              общие компоненты: Button, Chip, Sheet, Toast, Bottle, Field…
+  ui/              общие компоненты: Button, Chip, Sheet, Toast, Bottle, FreshIcon, Field…
   features/
     stock/         Склад + листы «Выпил», «Купил», «Купил новое», «Изменить»
     cocktails/     Коктейли + листы «Приготовил», «Рецепт»
