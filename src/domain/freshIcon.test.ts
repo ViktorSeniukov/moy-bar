@@ -51,13 +51,17 @@ describe('freshIconOf', () => {
     expect(icon('cream', 'Сливки 33%')).toBe('jar');
   });
 
-  it('мёд и соль — целыми словами', () => {
+  it('мёд, соль и лёд — по границам слова', () => {
     expect(icon('cream', 'Мед липовый')).toBe('syrup');
     expect(icon('cream', 'Мёд')).toBe('syrup');
     expect(icon('cream', 'Медовый сироп')).toBe('syrup');
     expect(icon('cream', 'Морская соль')).toBe('spice');
     expect(icon('cream', 'Фасоль')).toBe('jar');
     expect(icon('cream', 'Медведь')).toBe('jar');
+    expect(icon('cream', 'Комедовый')).toBe('jar');
+    expect(icon('cream', 'Лед, кубики')).toBe('ice');
+    expect(icon('cream', 'Лед-кубики')).toBe('ice');
+    expect(icon('cream', 'Леденцы')).toBe('jar');
     expect(icon('unknown_key', '')).toBe('jar');
   });
 
