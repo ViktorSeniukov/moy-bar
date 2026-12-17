@@ -109,7 +109,8 @@ npm run build       # tsc -b && vite build (+ PWA: sw.js, manifest)
 ## 4. Процесс и PR (из CLAUDE.md)
 - Ветка `feat|fix|docs|refactor|chore/<кратко>` от свежего `main`, одна фича на ветку.
 - Заголовок PR и коммиты — Conventional Commits: `<type>(<scope>): описание` по-русски, с маленькой буквы, без точки;
-  scope из списка `stock, cocktails, shopping, journal, wine, sync, pwa, domain, store, ui, deps`.
+  scope из списка `stock, cocktails, shopping, journal, wine, sync, pwa, domain, store, ui, deps, claude`
+  (`claude` — правила и скиллы Claude Code: CLAUDE.md, `.claude/`).
 - В описании PR — что и зачем, как проверить. Если задача — пункт дорожной карты (R1, R2…), указан пункт.
 
 ## 5. Отчёт
