@@ -138,6 +138,8 @@ describe('statsLast30', () => {
       { id: '5', t: now - 5000, k: 'use', txt: 'Выпил 50 мл: g', ch: [{ id: 'g', d: -50 }] },
       { id: '6', t: now - 31 * 864e5, k: 'mk', txt: 'Приготовил: Дайкири', ch: [{ id: 'g', d: -500 }] },
       { id: '7', t: now - 6000, k: 'buy', txt: 'Купил', ch: [{ id: 'g', d: 700 }] },
+      { id: '8', t: now - 7000, k: 'del', txt: 'Удалено: Негрони', ch: [{ id: 'g', d: -100 }] },
+      { id: '9', t: now - 8000, k: 'del', txt: 'Склад очищен', ch: [] },
     ];
     expect(statsLast30(s, now)).toEqual({ made: 3, strongMl: 140, favorite: ['Негрони', 2] });
   });
@@ -159,6 +161,18 @@ describe('import validation', () => {
     expect(parseBarState('not json')).toBeNull();
     expect(parseBarState('[1]')).toBeNull();
     expect(parseBarState(JSON.stringify(createDemoState()))).not.toBeNull();
+  });
+});
+
+describe('импорт журнала: тип записи', () => {
+  it('принимает del и незнакомый тип как есть, старые ed не переписывает', () => {
+    const log = [
+      { id: 'a', t: 1, k: 'del', txt: 'Склад очищен', ch: [] },
+      { id: 'b', t: 2, k: 'ed', txt: 'Удалено: X', ch: [] },
+      { id: 'c', t: 3, k: 'zzz', txt: 'из будущего', ch: [] },
+    ];
+    const n = parseBarState(JSON.stringify({ stock: [], rec: [], ing: {}, log }))!;
+    expect(n.log).toEqual(log);
   });
 });
 

@@ -41,7 +41,7 @@ export interface BarActions {
     id: string,
     p: { name?: string; ing?: IngKey; amt?: number; size?: number; wine?: WineInfo | null },
   ): string | null;
-  /** Удаляет позицию, запись «Удалено: X». */
+  /** Удаляет позицию, запись 'del' «Удалено: X» (отмена позицию не возвращает). */
   deleteStockItem(id: string): void;
   /** Новый пользовательский ингредиент, ключ 'c_' + uid(). */
   addIngredient(i: Ingredient): IngKey;
@@ -49,6 +49,7 @@ export interface BarActions {
   makeRecipe(recipeId: string, mult: number, pick?: L.SourcePick): string | null;
   /** Сохраняет рецепт (с id — изменить, без — добавить), запись 'ed'. */
   saveRecipe(r: Omit<Recipe, 'id'> & { id?: string }): void;
+  /** Удаляет рецепт, запись 'del' «Рецепт удалён: X»; нет такого — ничего (отмена рецепт не возвращает). */
   deleteRecipe(id: string): void;
   addToShop(keys: IngKey[]): void;
   removeFromShop(key: IngKey): void;
@@ -57,7 +58,7 @@ export interface BarActions {
   /** Одноразовая миграция под лёд (R6): лёд в справочник и в рецепты, где он упомянут. Без записи в журнал. */
   migrateIce(): void;
   resetDemo(): void;
-  /** Склад пуст, демо-рецепты и справочник остаются. */
+  /** Склад пуст, демо-рецепты и справочник остаются; журнал — одна запись 'del' «Склад очищен». */
   wipeStock(): void;
 }
 
@@ -187,7 +188,7 @@ export const useBar = create<BarStore>()((set, get) => {
       const s = get();
       const cur = s.stock.find((x) => x.id === id);
       if (!cur) return;
-      set({ stock: s.stock.filter((x) => x.id !== id), log: pushLog(s.log, entry('ed', 'Удалено: ' + cur.name, [])) });
+      set({ stock: s.stock.filter((x) => x.id !== id), log: pushLog(s.log, entry('del', 'Удалено: ' + cur.name, [])) });
     },
 
     addIngredient(i) {
@@ -216,7 +217,10 @@ export const useBar = create<BarStore>()((set, get) => {
     },
 
     deleteRecipe(id) {
-      set({ rec: get().rec.filter((x) => x.id !== id) });
+      const s = get();
+      const cur = s.rec.find((x) => x.id === id);
+      if (!cur) return;
+      set({ rec: s.rec.filter((x) => x.id !== id), log: pushLog(s.log, entry('del', 'Рецепт удалён: ' + cur.name, [])) });
     },
 
     addToShop(keys) {
