@@ -1,7 +1,6 @@
 .t { font-size: 13px; color: var(--mut); }
 .date { white-space: nowrap; }
 .by { color: var(--mut); }
-.x { overflow-wrap: anywhere; }
 .undone { opacity: .5; }
 .undone .x { text-decoration: line-through; }
 .flat { margin: 0; }
@@ -35,7 +34,7 @@
 /* Журнал: цветной бейдж типа записи слева (R3). Фон — светлый оттенок тона, текст — сам тон. */
 .entry { display: flex; align-items: flex-start; gap: 10px; flex: 1 1 220px; min-width: 0; }
 /* Текстовая колонка сжимается во flex, длинные имена без пробелов переносятся, а не растягивают строку. */
-.body { flex: 1 1 auto; min-width: 0; }
+.body { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .kind { --tone: var(--mut); min-width: 9em; margin-top: 2px; text-align: center; white-space: nowrap; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--card)); }
 .plus { --tone: var(--ok); }
 .minus { --tone: var(--info); }

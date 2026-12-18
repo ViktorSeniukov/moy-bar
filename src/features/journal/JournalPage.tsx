@@ -25,26 +25,29 @@ function OwnerJournal() {
   const cloudReady = useCloud((c) => c.status === 'ready');
   // На телефоне длинный журнал сворачиваем (по умолчанию скрыт), на широком экране — сразу список.
   const mobile = useMediaQuery(MOBILE_QUERY);
-  const entries = st.log.map((e) => (
-    <ListRow key={e.id} className={cx(e.u && s.undone)}>
-      <span className={s.entry}>
-        <span className={cx(s.badge, s.kind, s[logTone(e)])} data-tone={logTone(e)}>{logLabel(e.k)}</span>
-        <span className={s.body}>
-          <span className={s.t}>
-            <span className={s.date}>{formatLogDate(e.t)}</span>
-            {e.by && <span className={s.by}> · {e.by}</span>}
+  const entries = st.log.map((e) => {
+    const tone = logTone(e);
+    return (
+      <ListRow key={e.id} className={cx(e.u && s.undone)}>
+        <span className={s.entry}>
+          <span className={cx(s.badge, s.kind, s[tone])} data-tone={tone}>{logLabel(e.k)}</span>
+          <span className={s.body}>
+            <span className={s.t}>
+              <span className={s.date}>{formatLogDate(e.t)}</span>
+              {e.by && <span className={s.by}> · {e.by}</span>}
+            </span>
+            <br />
+            <span className={s.x}>{e.txt}</span>
           </span>
-          <br />
-          <span className={s.x}>{e.txt}</span>
         </span>
-      </span>
-      {e.u ? (
-        <Muted small>отменено</Muted>
-      ) : e.ch.length || e.fp?.length ? (
-        <Button size="sm" variant="ghost" onClick={() => undoLog(e.id)}>Отменить</Button>
-      ) : null}
-    </ListRow>
-  ));
+        {e.u ? (
+          <Muted small>отменено</Muted>
+        ) : e.ch.length || e.fp?.length ? (
+          <Button size="sm" variant="ghost" onClick={() => undoLog(e.id)}>Отменить</Button>
+        ) : null}
+      </ListRow>
+    );
+  });
 
   return (
     <TwoColumns>
