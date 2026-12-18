@@ -29,7 +29,7 @@ function OwnerJournal() {
     <ListRow key={e.id} className={cx(e.u && s.undone)}>
       <span className={s.entry}>
         <span className={cx(s.badge, s.kind, s[logTone(e)])} data-tone={logTone(e)}>{logLabel(e.k)}</span>
-        <span>
+        <span className={s.body}>
           <span className={s.t}>
             <span className={s.date}>{formatLogDate(e.t)}</span>
             {e.by && <span className={s.by}> · {e.by}</span>}
