@@ -19,6 +19,7 @@ src/
     glass.ts       склад гостя: бокал по напитку (glassOf), что показывать (guestStock)
     freshIcon.ts   раздел «Фрукты, сиропы и прочее»: картинка позиции (freshIconOf)
     ice.ts         лёд (R6): ингредиент `ice` в граммах, порция по виду рецепта, одноразовая миграция addIce
+    logKind.ts     журнал: подпись (logLabel) и цветовой тон (logTone) записи по её типу
     changelog.ts   «Что нового»: разбор коммитов по Conventional Commits
     demo.ts        createDemoState(), createEmptyStock()
     *.test.ts
@@ -144,17 +145,24 @@ addStockItem(p: { name: string; ing: IngKey; amt: number; size: number; wine?: W
 updateStockItem(id: string, p: { name?: string; ing?: IngKey; amt?: number; size?: number; wine?: WineInfo | null }): string | null
   // всегда лог 'ed' «Изменено: имя»; wine: undefined — оставить, null/пустое — удалить;
   // wine хранится (через cleanWineInfo) только если ингредиент из раздела «Вино», при смене на не-вино удаляется
-deleteStockItem(id: string): void
+deleteStockItem(id: string): void                                 // лог 'del' «Удалено: имя»
 addIngredient(i: Ingredient): IngKey                               // ключ 'c_' + uid()
 makeRecipe(recipeId: string, mult: number, pick?: SourcePick): string | null
 saveRecipe(r: Omit<Recipe, 'id'> & { id?: string }): void
-deleteRecipe(id: string): void
+deleteRecipe(id: string): void                                    // лог 'del' «Рецепт удалён: имя»; нет рецепта — ничего
 addToShop(keys: IngKey[]): void
 removeFromShop(key: IngKey): void
 replaceAll(s: BarState): void       // импорт и данные из облака
 resetDemo(): void
-wipeStock(): void                   // склад пуст, рецепты и справочник остаются
+wipeStock(): void                   // склад пуст, рецепты и справочник остаются; журнал — одна запись 'del' «Склад очищен»
 ```
+Типы записей журнала (`LogKind`): `buy` — купил, `use` — выпил, `mk` — коктейль, `ed` — правка
+(позиции, рецепта, холодильника), `add` — новая позиция, `del` — удаление (позиции, рецепта, «Склад очищен»).
+`del` появился в R3: записи об удалениях, сделанные раньше, остаются `ed` и не переписываются; импорт и облако
+тип записи не проверяют, поэтому старые клиенты и данные совместимы. Записи `del` без изменений остатков
+(`ch: []`), отмена только помечает их отменёнными; в статистику (`statsLast30`) они не входят.
+Подпись и цвет записи — `domain/logKind.ts`: `logLabel(k)` («Купил», …, «Удаление», незнакомый тип — «Запись»)
+и `logTone({ k, u })` → `plus` (buy/add) · `minus` (use/mk) · `edit` (ed) · `del` · `off` (отменённая) · `other` (незнакомый).
 Сохранение: localStorage `homebar.v1`, тот же JSON, что у первой версии. Журнал ≤ 500 записей.
 Облако подписывается на стор (`useBar.subscribe`) и само решает, что записать.
 

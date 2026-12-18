@@ -87,7 +87,13 @@ export interface Delta {
   d: number;
 }
 
-export type LogKind = 'buy' | 'use' | 'mk' | 'ed' | 'add';
+/**
+ * Тип записи журнала: buy — купил, use — выпил, mk — коктейль, ed — правка, add — новая позиция,
+ * del — удаление (позиции склада, рецепта, «Склад очищен»). 'del' добавлен в R3: старые записи об удалениях
+ * остаются 'ed' и не переписываются. Из облака/импорта может прийти и незнакомый тип — подписи и цвета
+ * берите из domain/logKind.ts, он это переносит.
+ */
+export type LogKind = 'buy' | 'use' | 'mk' | 'ed' | 'add' | 'del';
 
 export interface LogEntry {
   id: string;

@@ -72,7 +72,30 @@ describe('barStore', () => {
     const g = byIng('gin');
     getBar().deleteStockItem(g.id);
     expect(getBar().stock.some((s) => s.id === g.id)).toBe(false);
-    expect(getBar().log[0].txt).toBe('Удалено: Bombay Sapphire');
+    expect(getBar().log[0]).toMatchObject({ k: 'del', txt: 'Удалено: Bombay Sapphire', ch: [] });
+  });
+
+  it('удаления пишут del, правки — ed; отмена удаления только помечает запись', () => {
+    const g = byIng('gin');
+    getBar().updateStockItem(g.id, { name: 'Gin' });
+    expect(getBar().log[0].k).toBe('ed');
+    const rec = getBar().rec[0]!;
+    getBar().saveRecipe({ ...rec, name: rec.name + ' 2' });
+    expect(getBar().log[0].k).toBe('ed');
+    const r = getBar().rec[0]!;
+    getBar().deleteRecipe(r.id);
+    expect(getBar().log[0]).toMatchObject({ k: 'del', txt: 'Рецепт удалён: ' + r.name, ch: [] });
+    getBar().deleteRecipe('нет-такого');
+    expect(getBar().log[0].txt).toBe('Рецепт удалён: ' + r.name);
+    getBar().deleteStockItem(g.id);
+    const del = getBar().log[0];
+    expect(del.k).toBe('del');
+    const before = { stock: getBar().stock, rec: getBar().rec };
+    getBar().undo(del.id);
+    expect(getBar().log[0]).toMatchObject({ id: del.id, k: 'del', u: 1 });
+    expect(getBar().stock).toEqual(before.stock);
+    expect(getBar().rec).toEqual(before.rec);
+    expect(stored().log[0]).toMatchObject({ k: 'del', u: 1 });
   });
 
   it('makeRecipe deducts and logs, refuses when missing', () => {
@@ -126,6 +149,10 @@ describe('barStore', () => {
     expect(getBar().shop).toEqual([]);
     expect(getBar().rec.length).toBe(n);
     expect(getBar().log.map((e) => e.txt)).toEqual(['Склад очищен']);
+    expect(getBar().log[0]).toMatchObject({ k: 'del', ch: [] });
+    getBar().undo(getBar().log[0].id);
+    expect(getBar().log[0].u).toBe(1);
+    expect(getBar().stock).toEqual([]);
     expect(stored().stock).toEqual([]);
   });
 

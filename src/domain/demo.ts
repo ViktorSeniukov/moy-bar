@@ -33,7 +33,7 @@ export function createDemoState(): BarState {
 /** «Очистить склад»: склад и список покупок пусты, демо-рецепты и справочник остаются, одна запись в журнале. */
 export function createWipedState(now: number = Date.now()): BarState {
   const d = createDemoState();
-  return { v: 1, ing: d.ing, stock: [], rec: d.rec, shop: [], log: [{ id: uid(), t: now, k: 'ed', txt: 'Склад очищен', ch: [] }] };
+  return { v: 1, ing: d.ing, stock: [], rec: d.rec, shop: [], log: [{ id: uid(), t: now, k: 'del', txt: 'Склад очищен', ch: [] }] };
 }
 
 /** Синоним createWipedState (имя из ARCHITECTURE.md). */

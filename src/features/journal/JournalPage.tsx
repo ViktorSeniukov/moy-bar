@@ -1,5 +1,5 @@
 import { statsLast30 } from '../../domain/logic';
-import type { LogKind } from '../../domain/types';
+import { logLabel, logTone } from '../../domain/logKind';
 import { fmt, formatLogDate, plural } from '../../lib/format';
 import { useBar } from '../../store/barStore';
 import { openSheet } from '../../app/sheets';
@@ -11,8 +11,6 @@ import { MOBILE_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { VersionInfo } from './VersionInfo';
 import { Button, Card, CardTitle, Column, ConfirmButton, GroupHeading, ListRow, Muted, Row, TwoColumns, cx } from '../../ui';
 import s from './Journal.module.css';
-
-const KIND: Record<LogKind, string> = { buy: 'Купил', use: 'Выпил', mk: 'Коктейль', ed: 'Правка', add: 'Новая позиция' };
 
 /** Журнал действий с отменой, статистика за 30 дней, синхронизация и данные. */
 export function JournalPage() {
@@ -27,23 +25,29 @@ function OwnerJournal() {
   const cloudReady = useCloud((c) => c.status === 'ready');
   // На телефоне длинный журнал сворачиваем (по умолчанию скрыт), на широком экране — сразу список.
   const mobile = useMediaQuery(MOBILE_QUERY);
-  const entries = st.log.map((e) => (
-    <ListRow key={e.id} className={cx(e.u && s.undone)}>
-      <span>
-        <span className={s.t}>
-          {formatLogDate(e.t)} · {KIND[e.k] ?? ''}
-          {e.by && <span className={s.by}> · {e.by}</span>}
+  const entries = st.log.map((e) => {
+    const tone = logTone(e);
+    return (
+      <ListRow key={e.id} className={cx(e.u && s.undone)}>
+        <span className={s.entry}>
+          <span className={cx(s.badge, s.kind, s[tone])} data-tone={tone}>{logLabel(e.k)}</span>
+          <span className={s.body}>
+            <span className={s.t}>
+              <span className={s.date}>{formatLogDate(e.t)}</span>
+              {e.by && <span className={s.by}> · {e.by}</span>}
+            </span>
+            <br />
+            <span className={s.x}>{e.txt}</span>
+          </span>
         </span>
-        <br />
-        <span className={s.x}>{e.txt}</span>
-      </span>
-      {e.u ? (
-        <Muted small>отменено</Muted>
-      ) : e.ch.length || e.fp?.length ? (
-        <Button size="sm" variant="ghost" onClick={() => undoLog(e.id)}>Отменить</Button>
-      ) : null}
-    </ListRow>
-  ));
+        {e.u ? (
+          <Muted small>отменено</Muted>
+        ) : e.ch.length || e.fp?.length ? (
+          <Button size="sm" variant="ghost" onClick={() => undoLog(e.id)}>Отменить</Button>
+        ) : null}
+      </ListRow>
+    );
+  });
 
   return (
     <TwoColumns>

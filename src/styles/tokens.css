@@ -13,6 +13,8 @@
   --ok: light-dark(#1b7a4c, #52c58d);
   --warn: light-dark(#a3620a, #e6a74c);
   --bad: light-dark(#b2382b, #ef7d6f);
+  --info: light-dark(#1f62a8, #6fb0f0);
+  --edit: light-dark(#8a5d00, #e3b341);
   --glass: light-dark(#eef3f0, #1b2f28);
   --gl: light-dark(#9fb3aa, #4a675b);
   --serif: "Yeseva One", Georgia, serif;
